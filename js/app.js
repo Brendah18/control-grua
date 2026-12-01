@@ -11,6 +11,7 @@ import { api } from "./api.js?v=7.1";
 import { IoTWebSocketClient, destelloVisualControl, limpiarDestellosVisuales } from "./websocket.js?v=7.1";
 import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
+import { ExcavatorCvController } from "./cv/cv-integration.js?v=8.0";
 
 class PlatformApp {
   constructor() {
@@ -70,11 +71,13 @@ class PlatformApp {
       badgeApi: document.getElementById("badge-api"),
       badgeRds: document.getElementById("badge-rds"),
 
-      // Navegación 3 Vistas
+      // Navegación 4 Vistas (Control | Visión CV | Monitoreo | Admin)
       navBtnControl: document.getElementById("nav-btn-control"),
+      navBtnCv: document.getElementById("nav-btn-cv"),
       navBtnMonitoreo: document.getElementById("nav-btn-monitoreo"),
       navBtnAdmin: document.getElementById("nav-btn-admin"),
       viewControl: document.getElementById("view-control"),
+      viewCv: document.getElementById("view-cv"),
       viewMonitoreo: document.getElementById("view-monitoreo"),
       viewAdmin: document.getElementById("view-admin"),
 
@@ -145,6 +148,12 @@ class PlatformApp {
       },
       onMessage: (payload) => this.handleWsMessage(payload)
     });
+
+    // 3B. Inicializar Módulo Integrado de Visión por Computadora (Práctica 5.1)
+    this.cvModule = new ExcavatorCvController({
+      onSendCommand: (cmd) => this.executeCvCommand(cmd)
+    });
+    this.cvModule.init();
 
     // 4. Enlazar eventos de Login, UI, Mandos y Navegación
     this.bindEvents();
@@ -285,6 +294,7 @@ class PlatformApp {
   }
 
   async handleLogout() {
+    this.cvModule?.deactivateSafely("Cierre de sesión");
     if (this.isDemoRunning) {
       await this.cancelActiveDemo();
     }
@@ -473,8 +483,9 @@ class PlatformApp {
     // Botón Cerrar Sesión
     this.ui.btnLogout?.addEventListener("click", () => this.handleLogout());
 
-    // Navegación de 3 Vistas
+    // Navegación de 4 Vistas
     this.ui.navBtnControl?.addEventListener("click", () => this.switchView("control"));
+    this.ui.navBtnCv?.addEventListener("click", () => this.switchView("cv"));
     this.ui.navBtnMonitoreo?.addEventListener("click", () => this.switchView("monitoreo"));
     this.ui.navBtnAdmin?.addEventListener("click", () => this.switchView("admin"));
 
@@ -819,12 +830,14 @@ class PlatformApp {
 
     const navButtons = [
       { el: this.ui.navBtnControl, view: "control" },
+      { el: this.ui.navBtnCv, view: "cv" },
       { el: this.ui.navBtnMonitoreo, view: "monitoreo" },
       { el: this.ui.navBtnAdmin, view: "admin" }
     ];
 
     const views = [
       { el: this.ui.viewControl, view: "control" },
+      { el: this.ui.viewCv, view: "cv" },
       { el: this.ui.viewMonitoreo, view: "monitoreo" },
       { el: this.ui.viewAdmin, view: "admin" }
     ];
@@ -841,11 +854,53 @@ class PlatformApp {
       else el.classList.add("d-none");
     });
 
+    this.cvModule?.setViewActive(targetView === "cv");
+
     if (targetView === "monitoreo") {
       await this.monitoreo.refreshAll(true);
     } else if (targetView === "admin") {
       await this.loadAdminData();
     }
+  }
+
+  /**
+   * Puente seguro desde el módulo VISIÓN CV hacia el despachador real de EXCAVADORA IOT
+   * (respeta RBAC, Light LED Prender/Apagar, Sonido, Velocidad y Monitoreo sin duplicar red).
+   */
+  async executeCvCommand(cmd) {
+    const normalized = this.normalizeCommandKey(cmd?.nombre);
+    if (!normalized) {
+      throw new Error("Comando CV vacío.");
+    }
+    if (!this.canExecuteCommand(normalized)) {
+      const err = new Error(`Permiso RBAC denegado para ${normalized}.`);
+      err.status = 403;
+      throw err;
+    }
+
+    const isPriority = normalized === "DETENER";
+    if (normalized === "LUZ_LED") {
+      this.lightEnabled = !this.lightEnabled;
+      this.updateLightButtonsUi();
+      await this.dispatchCommand("LUZ_LED", false, this.lightEnabled ? "WEB-LUZ-ON" : "WEB-LUZ-OFF");
+    } else if (normalized === "ACTIVAR_SONIDO") {
+      this.emitClaxonSound();
+      this.soundEnabled = true;
+      await this.dispatchCommand("ACTIVAR_SONIDO", false, "CV-GESTOS");
+    } else if (normalized === "DESACTIVAR_SONIDO") {
+      this.stopClaxonSound();
+      this.soundEnabled = false;
+      await this.dispatchCommand("DESACTIVAR_SONIDO", false, "CV-GESTOS");
+    } else if (normalized === "CONTROL_REMOTO") {
+      this.highSpeedEnabled = !this.highSpeedEnabled;
+      const targetSpeed = this.highSpeedEnabled ? 100 : 70;
+      api.ajustarVelocidad(targetSpeed, CONFIG.VEHICULO_ID);
+      await this.dispatchCommand("CONTROL_REMOTO", false, "CV-GESTOS");
+    } else {
+      await this.dispatchCommand(normalized, isPriority, isPriority ? "PRIORIDAD-DETENER" : "CV-GESTOS");
+    }
+
+    return { ok: true, status: 200, data: { evento: "MOVIMIENTO_INDIVIDUAL", comando: normalized } };
   }
 
   /**
@@ -1309,6 +1364,7 @@ class PlatformApp {
 
   async startSelectedDemo() {
     if (this.isDemoRunning || !this.ui.selectDemo) return;
+    this.cvModule?.deactivateSafely("Inicio de secuencia DEMO");
 
     if (this.currentRole === "INVITADO") {
       alert("Restricción RBAC: El Rol Invitado no tiene permiso para ejecutar secuencias DEMO.");
@@ -1853,6 +1909,7 @@ class PlatformApp {
   }
 
   updateWsIndicator(state) {
+    this.cvModule?.setChannelHealth({ wsAvailable: state === "online" });
     if (!this.ui.badgeWs) return;
     if (state === "online") {
       this.ui.badgeWs.className = "badge rounded-pill badge-state-online";
@@ -1867,6 +1924,7 @@ class PlatformApp {
   }
 
   updateApiIndicator(state) {
+    this.cvModule?.setChannelHealth({ apiAvailable: state === "available" });
     if (!this.ui.badgeApi) return;
     if (state === "available") {
       this.ui.badgeApi.className = "badge rounded-pill badge-state-online";

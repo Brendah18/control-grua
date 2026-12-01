@@ -574,6 +574,136 @@
         font-size: 0.78rem !important;
       }
     }
+
+    /* VISTA INTEGRADA VISIÓN CV (ESTILO PASTEL EXCAVADORA IOT, SCROLL INTERNO 100dvh) */
+    .cv-int-scroll {
+      height: 100%;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .cv-int-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: radial-gradient(circle at center, #2d144a 0%, #160929 100%);
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(236, 72, 153, 0.45);
+    }
+    .cv-int-video, .cv-int-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .cv-int-video { transform: scaleX(-1); }
+    .cv-int-canvas { pointer-events: none; z-index: 2; }
+    .cv-int-placeholder {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0.75rem;
+      color: #fdf2f8;
+      background: rgba(28, 12, 52, 0.9);
+    }
+    .cv-int-coach {
+      border-radius: 12px;
+      padding: 0.45rem 0.7rem;
+      border: 1.5px solid rgba(168, 85, 247, 0.35);
+      background: linear-gradient(135deg, #fdf4ff, #fff1f7);
+      color: #4c1d95;
+      font-size: 0.76rem;
+    }
+    .cv-int-coach.cv-coach-success {
+      background: linear-gradient(135deg, #dcfce7, #ecfdf5);
+      border-color: #10b981;
+      color: #065f46;
+    }
+    .cv-int-coach.cv-coach-confirming {
+      background: linear-gradient(135deg, #fce7f3, #f3e8ff);
+      border-color: #ec4899;
+      color: #831843;
+    }
+    .cv-int-coach.cv-coach-warn {
+      background: linear-gradient(135deg, #fef3c7, #fff7ed);
+      border-color: #f59e0b;
+      color: #78350f;
+    }
+    .cv-int-coach.cv-coach-guide {
+      background: linear-gradient(135deg, #e0f2fe, #f5f3ff);
+      border-color: #8b5cf6;
+      color: #3b0764;
+    }
+    .cv-int-latch {
+      background: linear-gradient(135deg, #fff5fa, #f5f3ff);
+      border: 1.5px solid rgba(236, 72, 153, 0.32);
+      border-radius: 12px;
+      padding: 0.42rem 0.7rem;
+    }
+    .cv-int-latch.is-active {
+      background: linear-gradient(135deg, #ecfdf5, #f0f9ff);
+      border-color: rgba(16, 185, 129, 0.5);
+    }
+    .cv-int-latch.is-stopped {
+      background: linear-gradient(135deg, #fff1f2, #fdf2f8);
+      border-color: rgba(244, 63, 94, 0.45);
+    }
+    .cv-int-progress {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.2);
+      overflow: hidden;
+    }
+    .cv-int-progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #ec4899, #a855f7);
+      transition: width 60ms linear;
+    }
+    .cv-int-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 6px;
+    }
+    .cv-int-tile {
+      appearance: none;
+      border: 1.5px solid rgba(236, 72, 153, 0.25);
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.94);
+      padding: 5px 6px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .cv-int-tile:hover { border-color: #ec4899; transform: translateY(-1px); }
+    .cv-int-tile.is-target { border-color: #7c3aed; background: #f5f3ff; box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.22); }
+    .cv-int-tile.is-confirming { border-color: #ec4899; background: #fce7f3; box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.28); }
+    .cv-int-tile.is-matched { border-color: #10b981; background: #d1fae5; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3); }
+    .cv-int-tile-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; }
+    .cv-int-tile-emoji { font-size: 1.05rem; line-height: 1; }
+    .cv-int-tile-code { font-size: 0.58rem; font-weight: 900; color: #7e22ce; background: #f3e8ff; border-radius: 999px; padding: 1px 5px; }
+    .cv-int-tile-name { font-size: 0.7rem; font-weight: 900; color: #3b0764; line-height: 1.1; }
+    .cv-int-tile-cue { font-size: 0.6rem; color: #6b5882; line-height: 1.15; margin-top: 2px; }
+    .cv-int-log {
+      background: #1e0b36;
+      color: #fdf2f8;
+      border-radius: 10px;
+      padding: 6px 8px;
+      height: 112px;
+      overflow-y: auto;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.68rem;
+    }
+    .cv-int-log-row { display: flex; gap: 6px; padding: 2px 0; border-bottom: 1px solid rgba(244, 114, 182, 0.14); }
+    .cv-int-log-time { color: #d8b4fe; flex-shrink: 0; }
+    .cv-log-success { color: #6ee7b7; }
+    .cv-log-warn { color: #fde047; }
+    .cv-log-error { color: #fda4af; }
   </style>
 </head>
 <body class="viewport-app">
@@ -694,6 +824,9 @@
     <div class="nav-segmented-pill">
       <button id="nav-btn-control" type="button" class="tab-item active" data-view="control">
         <i class="bi bi-controller me-1"></i>CONTROL
+      </button>
+      <button id="nav-btn-cv" type="button" class="tab-item" data-view="cv">
+        <i class="bi bi-camera-video-fill me-1"></i>VISIÓN CV ✨
       </button>
       <button id="nav-btn-monitoreo" type="button" class="tab-item" data-view="monitoreo">
         <i class="bi bi-speedometer2 me-1"></i>MONITOREO
@@ -992,6 +1125,160 @@
           </div>
         </div>
 
+      </div>
+    </div>
+
+    <!-- -------------------------------------------------------------------
+         VISTA 1B: VISIÓN POR COMPUTADORA INTEGRADA (MEDIAPIPE + GUÍA COACH)
+         ------------------------------------------------------------------- -->
+    <div id="view-cv" class="app-view d-none">
+      <div class="cv-int-scroll">
+        <div class="row g-2 pb-2">
+          <!-- Columna izquierda: Cámara, Guía Coach, Confirmación y Controles -->
+          <div class="col-12 col-lg-7 d-flex flex-column gap-2">
+            <div class="glass-card">
+              <div class="card-header-clean d-flex flex-wrap align-items-center justify-content-between gap-1">
+                <div class="d-flex align-items-center gap-1">
+                  <div class="header-icon-box bg-purple-soft text-purple">
+                    <i class="bi bi-camera-video-fill"></i>
+                  </div>
+                  <span class="header-title">Control por Gestos · 21 Puntos MediaPipe ✨</span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <span id="cv-int-camera-state" class="badge-soft badge-purple">Cámara cerrada</span>
+                  <span id="cv-int-mp-state" class="badge-soft badge-neutral">Sin cargar</span>
+                  <span id="cv-int-fps" class="badge-soft badge-cyan">0.0 FPS</span>
+                </div>
+              </div>
+
+              <div class="cv-int-stage mb-2">
+                <video id="cv-int-video" class="cv-int-video" playsinline muted aria-label="Cámara local de gestos"></video>
+                <canvas id="cv-int-canvas" class="cv-int-canvas" aria-label="Malla 21 puntos y guías direccionales"></canvas>
+                <div id="cv-int-placeholder" class="cv-int-placeholder">
+                  <i class="bi bi-stars fs-2 mb-1" style="color: #f9a8d4;"></i>
+                  <div class="fw-bold small">Cámara local apagada ✨</div>
+                  <div style="font-size: 0.72rem; color: #e9d5ff; max-width: 390px;">
+                    Procesamiento 100 % en tu navegador (no graba ni sube video). Inicia en <strong>Práctica local</strong> para ensayar sin mover la excavadora.
+                  </div>
+                </div>
+              </div>
+
+              <!-- COACH INTERACTIVO EN VIVO -->
+              <div id="cv-int-coach-box" class="cv-int-coach cv-coach-neutral mb-2" role="status" aria-live="polite">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                  <div>
+                    <div id="cv-int-coach-title" class="fw-bold">✨ Toca cualquier movimiento de la guía para practicarlo</div>
+                    <div id="cv-int-coach-hint" style="font-size: 0.7rem; opacity: 0.92;">Los movimientos rápidos, lejanos o en los bordes se ignoran automáticamente.</div>
+                  </div>
+                  <button id="cv-int-coach-clear" type="button" class="btn btn-xs btn-outline-clean d-none flex-shrink-0">Modo libre</button>
+                </div>
+              </div>
+
+              <!-- BARRA DE CONFIRMACIÓN Y ESTADO RETENIDO -->
+              <div id="cv-int-latch-banner" class="cv-int-latch mb-2" role="status" aria-live="polite">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-1">
+                  <span id="cv-int-latch-status" class="fw-bold" style="font-size: 0.75rem; color: #4c1d95;">SIN COMANDO ACTIVO · Sostén un gesto 450 ms</span>
+                  <span id="cv-int-confirm-status" class="badge-soft badge-purple">En espera</span>
+                </div>
+                <div class="cv-int-progress">
+                  <div id="cv-int-confirm-bar" class="cv-int-progress-bar" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <!-- CONTROLES DE CÁMARA, MODO Y PARO PRIORITARIO -->
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2">
+                <div class="d-flex flex-wrap gap-1">
+                  <button id="cv-int-btn-start" type="button" class="btn btn-sm btn-login-primary py-1 px-2" style="font-size: 0.74rem;">
+                    <i class="bi bi-play-circle-fill me-1"></i>Iniciar cámara
+                  </button>
+                  <button id="cv-int-btn-stopcam" type="button" class="btn btn-sm btn-outline-danger rounded-pill py-1 px-2 fw-bold" style="font-size: 0.74rem;" disabled>
+                    <i class="bi bi-camera-video-off-fill me-1"></i>Cerrar
+                  </button>
+                  <button id="cv-int-btn-calibrate" type="button" class="btn btn-sm btn-outline-success rounded-pill py-1 px-2 fw-bold" style="font-size: 0.74rem;" disabled>
+                    <i class="bi bi-crosshair me-1"></i>Calibrar (C)
+                  </button>
+                  <button id="cv-int-btn-resetcal" type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-1 px-2" style="font-size: 0.74rem;" title="Restablecer calibración">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                  </button>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Modo CV">
+                    <button id="cv-int-mode-local" type="button" class="btn btn-outline-info active fw-bold" style="font-size: 0.72rem;">Práctica local</button>
+                    <button id="cv-int-mode-real" type="button" class="btn btn-outline-danger fw-bold" style="font-size: 0.72rem;" disabled>Controlar excavadora</button>
+                  </div>
+                  <button id="cv-int-btn-arm" type="button" class="btn btn-sm btn-success fw-bold rounded-pill" style="font-size: 0.72rem;">Habilitar envío</button>
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1 border-top">
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <span id="cv-int-badge-state" class="badge-soft badge-purple">ESTADO: DESARMADO</span>
+                  <span id="cv-int-badge-mode" class="badge bg-info text-dark rounded-pill">MODO: PRÁCTICA LOCAL</span>
+                  <span id="cv-int-cal-status" class="small text-soft-muted" style="font-size: 0.68rem;">Sin calibrar (pulsa C)</span>
+                </div>
+                <button id="cv-int-btn-stop" type="button" class="btn-stop-huge py-1 px-3" style="width: auto; font-size: 0.78rem;">
+                  <i class="bi bi-octagon-fill me-1"></i><span>DETENER (Espacio / Esc)</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- AJUSTES ANTI-SENSIBILIDAD -->
+            <div class="glass-card">
+              <div class="card-header-clean d-flex align-items-center justify-content-between">
+                <span class="header-title"><i class="bi bi-sliders text-pink me-1"></i>Filtro Anti-Movimientos Ajenos</span>
+                <span class="badge-soft badge-emerald">Protección activa</span>
+              </div>
+              <div class="row g-2 align-items-center">
+                <div class="col-6">
+                  <label for="cv-int-range-stable" class="small fw-bold d-flex justify-content-between mb-0" style="font-size: 0.7rem;">
+                    <span>Sostener gesto</span>
+                    <span id="cv-int-val-stable" class="text-pink">450 ms</span>
+                  </label>
+                  <input id="cv-int-range-stable" type="range" class="form-range" min="200" max="800" step="25" value="450" />
+                </div>
+                <div class="col-6">
+                  <label for="cv-int-range-tilt" class="small fw-bold d-flex justify-content-between mb-0" style="font-size: 0.7rem;">
+                    <span>Inclinación izq./der.</span>
+                    <span id="cv-int-val-tilt" class="text-purple">±25°</span>
+                  </label>
+                  <input id="cv-int-range-tilt" type="range" class="form-range" min="16" max="42" step="2" value="25" />
+                </div>
+                <div class="col-12 col-sm-6">
+                  <div class="form-check form-switch mb-0" style="font-size: 0.72rem;">
+                    <input class="form-check-input" type="checkbox" id="cv-int-chk-latch" checked />
+                    <label class="form-check-label fw-bold" for="cv-int-chk-latch">Retener comando al bajar la mano</label>
+                  </div>
+                </div>
+                <div class="col-12 col-sm-6">
+                  <div class="form-check form-switch mb-0" style="font-size: 0.72rem;">
+                    <input class="form-check-input" type="checkbox" id="cv-int-chk-strict" checked />
+                    <label class="form-check-label fw-bold" for="cv-int-chk-strict">Filtro alto (ignorar movimientos ajenos)</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Columna derecha: Guía Visual Interactiva de los 13 Movimientos + Bitácora CV -->
+          <div class="col-12 col-lg-5 d-flex flex-column gap-2">
+            <div class="glass-card">
+              <div class="card-header-clean d-flex align-items-center justify-content-between">
+                <span class="header-title"><i class="bi bi-stars text-pink me-1"></i>Guía Visual · 13 Movimientos 💖</span>
+                <span class="badge-soft badge-emerald">Toca uno para practicar</span>
+              </div>
+              <div id="cv-int-coach-grid" class="cv-int-grid"></div>
+            </div>
+
+            <div class="glass-card">
+              <div class="card-header-clean d-flex align-items-center justify-content-between">
+                <span class="header-title"><i class="bi bi-terminal-fill text-purple me-1"></i>Bitácora de Gestos CV</span>
+                <button id="cv-int-btn-clearlog" type="button" class="btn btn-xs btn-outline-clean">Limpiar</button>
+              </div>
+              <div id="cv-int-log-list" class="cv-int-log" role="log" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1464,6 +1751,6 @@
   </script>
 
   <!-- Scripts Modulares ES6 -->
-  <script type="module" src="./js/app.js?v=7.6"></script>
+  <script type="module" src="./js/app.js?v=8.0"></script>
 </body>
 </html>
