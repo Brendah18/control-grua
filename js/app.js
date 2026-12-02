@@ -12,6 +12,7 @@ import { IoTWebSocketClient, destelloVisualControl, limpiarDestellosVisuales } f
 import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=8.0";
+import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=9.0";
 
 class PlatformApp {
   constructor() {
@@ -71,13 +72,15 @@ class PlatformApp {
       badgeApi: document.getElementById("badge-api"),
       badgeRds: document.getElementById("badge-rds"),
 
-      // Navegación 4 Vistas (Control | Visión CV | Monitoreo | Admin)
+      // Navegación 5 Vistas (Control | Visión CV | Sensores | Monitoreo | Admin)
       navBtnControl: document.getElementById("nav-btn-control"),
       navBtnCv: document.getElementById("nav-btn-cv"),
+      navBtnSensores: document.getElementById("nav-btn-sensores"),
       navBtnMonitoreo: document.getElementById("nav-btn-monitoreo"),
       navBtnAdmin: document.getElementById("nav-btn-admin"),
       viewControl: document.getElementById("view-control"),
       viewCv: document.getElementById("view-cv"),
+      viewSensores: document.getElementById("view-sensores"),
       viewMonitoreo: document.getElementById("view-monitoreo"),
       viewAdmin: document.getElementById("view-admin"),
 
@@ -154,6 +157,12 @@ class PlatformApp {
       onSendCommand: (cmd) => this.executeCvCommand(cmd)
     });
     this.cvModule.init();
+
+    // 3C. Inicializar Módulo Integrado de Electrónica Sensorial (Práctica 5.2)
+    this.sensorsModule = new ExcavatorSensorsController({
+      onSendCommand: (cmd) => this.executeSensorCommand(cmd)
+    });
+    this.sensorsModule.init();
 
     // 4. Enlazar eventos de Login, UI, Mandos y Navegación
     this.bindEvents();
@@ -295,6 +304,7 @@ class PlatformApp {
 
   async handleLogout() {
     this.cvModule?.deactivateSafely("Cierre de sesión");
+    this.sensorsModule?.deactivateSafely("Cierre de sesión");
     if (this.isDemoRunning) {
       await this.cancelActiveDemo();
     }
@@ -483,9 +493,10 @@ class PlatformApp {
     // Botón Cerrar Sesión
     this.ui.btnLogout?.addEventListener("click", () => this.handleLogout());
 
-    // Navegación de 4 Vistas
+    // Navegación de 5 Vistas
     this.ui.navBtnControl?.addEventListener("click", () => this.switchView("control"));
     this.ui.navBtnCv?.addEventListener("click", () => this.switchView("cv"));
+    this.ui.navBtnSensores?.addEventListener("click", () => this.switchView("sensores"));
     this.ui.navBtnMonitoreo?.addEventListener("click", () => this.switchView("monitoreo"));
     this.ui.navBtnAdmin?.addEventListener("click", () => this.switchView("admin"));
 
@@ -831,6 +842,7 @@ class PlatformApp {
     const navButtons = [
       { el: this.ui.navBtnControl, view: "control" },
       { el: this.ui.navBtnCv, view: "cv" },
+      { el: this.ui.navBtnSensores, view: "sensores" },
       { el: this.ui.navBtnMonitoreo, view: "monitoreo" },
       { el: this.ui.navBtnAdmin, view: "admin" }
     ];
@@ -838,6 +850,7 @@ class PlatformApp {
     const views = [
       { el: this.ui.viewControl, view: "control" },
       { el: this.ui.viewCv, view: "cv" },
+      { el: this.ui.viewSensores, view: "sensores" },
       { el: this.ui.viewMonitoreo, view: "monitoreo" },
       { el: this.ui.viewAdmin, view: "admin" }
     ];
@@ -855,6 +868,7 @@ class PlatformApp {
     });
 
     this.cvModule?.setViewActive(targetView === "cv");
+    this.sensorsModule?.setViewActive(targetView === "sensores");
 
     if (targetView === "monitoreo") {
       await this.monitoreo.refreshAll(true);
@@ -901,6 +915,72 @@ class PlatformApp {
     }
 
     return { ok: true, status: 200, data: { evento: "MOVIMIENTO_INDIVIDUAL", comando: normalized } };
+  }
+
+  /**
+   * Puente seguro desde el módulo SENSORES (Práctica 5.2) hacia las APIs reales de EXCAVADORA IOT.
+   * Propaga errores HTTP reales sin ocultarlos ni simular éxito, y sincroniza RBAC, Luz, Sonido y Monitoreo.
+   */
+  async executeSensorCommand(cmd) {
+    const normalized = this.normalizeCommandKey(cmd?.nombre);
+    if (!normalized) {
+      throw new Error("Comando sensorial vacío.");
+    }
+    if (!this.canExecuteCommand(normalized)) {
+      const err = new Error(`Permiso RBAC denegado para ${normalized}.`);
+      err.status = 403;
+      throw err;
+    }
+
+    const isPriority = normalized === "DETENER";
+    let origenTag = String(cmd?.origen || (isPriority ? "PRIORIDAD-DETENER" : "SENSORES-5.2")).slice(0, 30);
+
+    if (normalized === "LUZ_LED") {
+      this.lightEnabled = !this.lightEnabled;
+      this.updateLightButtonsUi();
+      origenTag = this.lightEnabled ? "WEB-LUZ-ON" : "WEB-LUZ-OFF";
+    } else if (normalized === "ACTIVAR_SONIDO") {
+      this.emitClaxonSound();
+      this.soundEnabled = true;
+    } else if (normalized === "DESACTIVAR_SONIDO") {
+      this.stopClaxonSound();
+      this.soundEnabled = false;
+    } else if (normalized === "CONTROL_REMOTO") {
+      this.highSpeedEnabled = !this.highSpeedEnabled;
+      api.ajustarVelocidad(this.highSpeedEnabled ? 100 : 70, CONFIG.VEHICULO_ID);
+    }
+
+    const cmdInfo =
+      this.commandCatalog.get(normalized) ||
+      CONFIG.DEFAULT_COMMAND_MAP[normalized] ||
+      this.commandCatalog.get("DETENER") ||
+      CONFIG.DEFAULT_COMMAND_MAP.DETENER;
+    const hwCmd = this.resolveHardwareCommand(normalized, cmdInfo);
+
+    const res = await api.enviarMovimiento({
+      idVehiculo: CONFIG.VEHICULO_ID,
+      idComando: hwCmd.id_comando,
+      codigo: hwCmd.codigo,
+      nombre: hwCmd.nombre,
+      origen: origenTag
+    });
+
+    this.lastUserCommand = { name: cmdInfo.nombre, codigo: cmdInfo.codigo, at: Date.now() };
+    if (this.ui.lblComandoActual) this.ui.lblComandoActual.textContent = cmdInfo.nombre;
+    const lblJoyDir = document.getElementById("lbl-joy-dir");
+    const displayLabel = cmdInfo.nombre === "DETENER" ? "En espera" : cmdInfo.nombre.replace(/_/g, " ");
+    if (lblJoyDir) lblJoyDir.textContent = displayLabel;
+    if (this.ui.badgeJoystickDir) this.ui.badgeJoystickDir.textContent = displayLabel;
+
+    this.updateApiIndicator("available");
+    if (this.monitoreo) {
+      const estadoMostrar = res.data?.estado
+        ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
+        : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
+      this.monitoreo.renderEstadoCard(estadoMostrar);
+    }
+
+    return { ok: true, status: res.status || 200, data: res.data };
   }
 
   /**
@@ -1561,6 +1641,11 @@ class PlatformApp {
 
     const evento = String(payload.evento || "").toUpperCase();
 
+    // Informar al módulo integrado de Sensores (etapa 4: Evento WSS real) sin atribuir movimiento físico
+    if (evento !== "PING") {
+      this.sensorsModule?.recordWsEvent(payload);
+    }
+
     // Ignorar eventos iniciales de conexión para no encender botones solos
     if (evento === "CONEXION_ESTABLECIDA" || evento === "PING") {
       return;
@@ -1910,6 +1995,7 @@ class PlatformApp {
 
   updateWsIndicator(state) {
     this.cvModule?.setChannelHealth({ wsAvailable: state === "online" });
+    this.sensorsModule?.setChannelHealth({ wsAvailable: state === "online" });
     if (!this.ui.badgeWs) return;
     if (state === "online") {
       this.ui.badgeWs.className = "badge rounded-pill badge-state-online";
@@ -1925,6 +2011,7 @@ class PlatformApp {
 
   updateApiIndicator(state) {
     this.cvModule?.setChannelHealth({ apiAvailable: state === "available" });
+    this.sensorsModule?.setChannelHealth({ apiAvailable: state === "available" });
     if (!this.ui.badgeApi) return;
     if (state === "available") {
       this.ui.badgeApi.className = "badge rounded-pill badge-state-online";
