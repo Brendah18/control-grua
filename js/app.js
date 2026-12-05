@@ -11,7 +11,7 @@ import { api } from "./api.js?v=7.1";
 import { IoTWebSocketClient, destelloVisualControl, limpiarDestellosVisuales } from "./websocket.js?v=7.1";
 import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
-import { ExcavatorCvController } from "./cv/cv-integration.js?v=10.1";
+import { ExcavatorCvController } from "./cv/cv-integration.js?v=10.2";
 import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=9.0";
 
 class PlatformApp {

@@ -12,7 +12,7 @@
  *   de `heuristicScore` (indicador heurístico geométrico del gesto).
  */
 
-import { GESTURE_DEFAULTS } from "./config.js?v=10.1";
+import { GESTURE_DEFAULTS } from "./config.js?v=10.2";
 
 /**
  * Conexiones anatómicas estándar de MediaPipe Hand Landmarker (21 nodos).
@@ -603,10 +603,14 @@ export class GestureEngine {
     let leftHand = null;
     let rightHand = null;
     const ignoredHands = [];
-    const minPalm = Number(this.config.minPalmSize ?? 0.105);
-    const margin = Number(this.config.edgeMargin ?? 0.045);
+    const minPalm = Number(this.config.minPalmSize ?? 0.135);
+    const margin = Number(this.config.edgeMargin ?? 0.06);
+    const minHandConf = Number(this.config.minHandednessScore ?? 0.78);
 
     for (const h of normalizedList) {
+      if (Number.isFinite(h.handednessScore) && h.handednessScore < minHandConf) {
+        continue;
+      }
       const metrics = extractHandMetrics(h.landmarks, this.config);
       const pc = metrics.palmCenter;
       const tooFar = minPalm > 0 && metrics.palmSize < minPalm;

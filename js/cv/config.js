@@ -33,9 +33,9 @@ export const MEDIAPIPE_CONFIG = Object.freeze({
   HAND_LANDMARKER_MODEL_URL:
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
   NUM_HANDS: 2,
-  MIN_HAND_DETECTION_CONFIDENCE: 0.65,
-  MIN_HAND_PRESENCE_CONFIDENCE: 0.65,
-  MIN_TRACKING_CONFIDENCE: 0.6,
+  MIN_HAND_DETECTION_CONFIDENCE: 0.75,
+  MIN_HAND_PRESENCE_CONFIDENCE: 0.75,
+  MIN_TRACKING_CONFIDENCE: 0.7,
 });
 
 /**
@@ -106,12 +106,12 @@ export const KNOWN_WS_EVENTS = Object.freeze([
 export const SAFETY_DEFAULTS = Object.freeze({
   ORIGIN_TAG: "CV-LAB",
   ORIGIN_STOP_TAG: "PRIORIDAD-DETENER",
-  STABLE_CONFIRM_MS: 500,
-  STOP_CONFIRM_MS: 150,
+  STABLE_CONFIRM_MS: 650,
+  STOP_CONFIRM_MS: 180,
   LATCH_MODE_DEFAULT: false,
-  MAX_PALM_VELOCITY_PER_SEC: 0.65,
-  TRACKING_LOSS_STOP_MS: 650,
-  DISCRETE_COOLDOWN_MS: 1200,
+  MAX_PALM_VELOCITY_PER_SEC: 0.45,
+  TRACKING_LOSS_STOP_MS: 750,
+  DISCRETE_COOLDOWN_MS: 1400,
   FETCH_TIMEOUT_MS: 8000,
   HEALTH_POLL_INTERVAL_MS: 12000,
   WS_INITIAL_RECONNECT_MS: 1500,
@@ -123,9 +123,10 @@ export const SAFETY_DEFAULTS = Object.freeze({
 
 export const GESTURE_DEFAULTS = Object.freeze({
   mirroredInput: true,
-  // Filtro anti-movimientos ajenos: ignora manos muy lejanas o cortadas en el borde
-  minPalmSize: 0.115,
-  edgeMargin: 0.05,
+  // Filtro ultra estricto anti-movimientos ajenos: ignora manos lejanas, en el borde o de baja confianza
+  minPalmSize: 0.135,
+  edgeMargin: 0.06,
+  minHandednessScore: 0.78,
   // Umbrales angulares (compatibilidad con motor puro)
   tiltEnterDeg: 25,
   tiltExitDeg: 17,
@@ -133,12 +134,12 @@ export const GESTURE_DEFAULTS = Object.freeze({
   verticalExitNorm: 0.075,
   forwardScaleEnter: 1.42,
   // Umbral normalizado pulgar (4) <-> índice (8) dividido entre tamaño de palma dist(0, 9)
-  pinchEnterRatio: 0.38,
-  pinchExitRatio: 0.48,
-  // Ángulos articulares (grados) en PIP/DIP para decidir extensión vs flexión de dedos
-  fingerExtendedAngleDeg: 148,
-  fingerCurledAngleDeg: 128,
-  thumbExtendedAngleDeg: 145,
+  pinchEnterRatio: 0.36,
+  pinchExitRatio: 0.45,
+  // Ángulos articulares (grados) en PIP/DIP firmes para cero falsos disparos
+  fingerExtendedAngleDeg: 152,
+  fingerCurledAngleDeg: 124,
+  thumbExtendedAngleDeg: 148,
 });
 
 /**
