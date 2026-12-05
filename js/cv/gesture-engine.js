@@ -12,7 +12,7 @@
  *   de `heuristicScore` (indicador heurístico geométrico del gesto).
  */
 
-import { GESTURE_DEFAULTS } from "./config.js?v=10.0";
+import { GESTURE_DEFAULTS } from "./config.js?v=10.1";
 
 /**
  * Conexiones anatómicas estándar de MediaPipe Hand Landmarker (21 nodos).
@@ -245,9 +245,30 @@ export function extractHandMetrics(landmarks, thresholds = GESTURE_DEFAULTS) {
   };
 }
 
+function isThumbsUp(metrics) {
+  return (
+    metrics.fingers.thumb.extended &&
+    metrics.fourFingerCurledCount === 4 &&
+    metrics.fourFingerExtendedCount === 0 &&
+    metrics.fingers.thumb.verticalDelta <= -0.18
+  );
+}
+
+function isThumbsDown(metrics) {
+  return (
+    metrics.fingers.thumb.extended &&
+    metrics.fourFingerCurledCount === 4 &&
+    metrics.fourFingerExtendedCount === 0 &&
+    metrics.fingers.thumb.verticalDelta >= 0.18
+  );
+}
+
+function isOpenFive(metrics) {
+  return metrics.fingers.thumb.extended && metrics.fourFingerExtendedCount === 4;
+}
+
 /**
- * Motor de gestos con calibración, zona muerta e histéresis.
- * Mantiene únicamente estado geométrico puro (sin timers ni efectos de red).
+ * Motor de gestos con dos manos (100 % puro, sin calibración ni dependencias de DOM/red).
  */
 export class GestureEngine {
   constructor(options = {}) {
@@ -396,14 +417,25 @@ export class GestureEngine {
       };
     }
 
-    // 5 dedos abiertos con mano izquierda -> NEUTRO (descanso seguro)
-    if (thumb.extended && index.extended && middle.extended && ring.extended && pinky.extended) {
+    // 5 dedos abiertos con una sola mano -> NEUTRO (descanso seguro; 5+5 juntas = Velocidad)
+    if (isOpenFive(metrics)) {
       this.prevLeftCommand = null;
       return {
         command: null,
-        gestureLabel: "Palma abierta izq. (Descanso / Neutro)",
+        gestureLabel: "Palma abierta izq. (Descanso)",
         status: "NEUTRAL",
         heuristicScore: 0.92,
+        metrics,
+      };
+    }
+
+    if (isThumbsUp(metrics) || isThumbsDown(metrics)) {
+      this.prevLeftCommand = null;
+      return {
+        command: null,
+        gestureLabel: isThumbsUp(metrics) ? "Pulgar izq. arriba (esperando der.)" : "Pulgar izq. abajo (esperando der.)",
+        status: "NEUTRAL",
+        heuristicScore: 0.85,
         metrics,
       };
     }
@@ -419,7 +451,8 @@ export class GestureEngine {
   }
 
   /**
-   * Interpreta la mano DERECHA (brazo, cabina y funciones 05..12 por conteo sencillo de dedos + OK + pulgar).
+   * Interpreta la mano DERECHA (brazo, cabina y luz 05..09 por conteo sencillo de dedos + OK;
+   * 10, 11 y 12 se activan con AMBAS manos juntas).
    */
   classifyRightHand(metrics) {
     const cfg = this.config;
@@ -445,35 +478,23 @@ export class GestureEngine {
       const margin = clamp(1 - metrics.pinchRatio / cfg.pinchExitRatio, 0.6, 0.98);
       return {
         command: "LUZ_LED",
-        gestureLabel: `Seña OK 👌 (Luz / LED)`,
+        gestureLabel: "Seña OK 👌 (Luz / LED)",
         status: "ACTIVE",
         heuristicScore: Number(margin.toFixed(2)),
         metrics,
       };
     }
 
-    // 3. Pulgar arriba 👍 / Pulgar abajo 👎 (4 dedos largos recogidos) -> 10 / 11 SONIDO
-    if (thumb.extended && metrics.fourFingerCurledCount === 4 && metrics.fourFingerExtendedCount === 0) {
-      if (thumb.verticalDelta <= -0.18) {
-        this.prevRightCommand = "ACTIVAR_SONIDO";
-        return {
-          command: "ACTIVAR_SONIDO",
-          gestureLabel: "Pulgar arriba 👍 (Sonido ON)",
-          status: "ACTIVE",
-          heuristicScore: clamp(Math.abs(thumb.verticalDelta) / 0.65, 0.65, 0.97),
-          metrics,
-        };
-      }
-      if (thumb.verticalDelta >= 0.18) {
-        this.prevRightCommand = "DESACTIVAR_SONIDO";
-        return {
-          command: "DESACTIVAR_SONIDO",
-          gestureLabel: "Pulgar abajo 👎 (Sonido OFF)",
-          status: "ACTIVE",
-          heuristicScore: clamp(thumb.verticalDelta / 0.65, 0.65, 0.97),
-          metrics,
-        };
-      }
+    // 3. Pulgar arriba/abajo con una sola mano -> espera a la otra mano (10/11 usan AMBAS manos)
+    if (isThumbsUp(metrics) || isThumbsDown(metrics)) {
+      this.prevRightCommand = null;
+      return {
+        command: null,
+        gestureLabel: isThumbsUp(metrics) ? "Pulgar der. arriba (esperando izq.)" : "Pulgar der. abajo (esperando izq.)",
+        status: "NEUTRAL",
+        heuristicScore: 0.85,
+        metrics,
+      };
     }
 
     // 4. 1 dedo (índice arriba; pulgar relajado permitido) -> 07 SUBIR_BRAZO
@@ -524,14 +545,14 @@ export class GestureEngine {
       };
     }
 
-    // 8. 5 dedos abiertos (palma derecha completa) -> 12 CONTROL_REMOTO (Velocidad)
-    if (thumb.extended && index.extended && middle.extended && ring.extended && pinky.extended) {
-      this.prevRightCommand = "CONTROL_REMOTO";
+    // 8. 5 dedos abiertos con una sola mano -> NEUTRO (descanso seguro; 5+5 juntas = Velocidad)
+    if (isOpenFive(metrics)) {
+      this.prevRightCommand = null;
       return {
-        command: "CONTROL_REMOTO",
-        gestureLabel: "5 dedos der. 🖐️ (Velocidad)",
-        status: "ACTIVE",
-        heuristicScore: 0.93,
+        command: null,
+        gestureLabel: "Palma abierta der. (Descanso)",
+        status: "NEUTRAL",
+        heuristicScore: 0.92,
         metrics,
       };
     }
@@ -646,17 +667,54 @@ export class GestureEngine {
       };
     }
 
-    // 1. PRIORIDAD MÁXIMA INMEDIATA: Ambos puños cerrados
+    // 1. PRIORIDAD MÁXIMA INMEDIATA: Ambos puños cerrados -> 13 DETENER
     if (leftHand?.metrics?.isFist && rightHand?.metrics?.isFist) {
       return {
         command: "DETENER",
         status: "PRIORITY_STOP",
         priorityImmediate: true,
-        gestureLabel: "Ambos puños cerrados (STOP prioritario)",
+        gestureLabel: "Ambos puños cerrados ✊✊ (STOP)",
         heuristicScore: 0.99,
         reason: "Paro de emergencia inmediato: ambos puños cerrados",
         hands,
       };
+    }
+
+    // 1B. GESTOS DE AMBAS MANOS JUNTAS (10 Sonido ON, 11 Sonido OFF, 12 Velocidad)
+    if (leftHand?.metrics && rightHand?.metrics) {
+      if (isThumbsUp(leftHand.metrics) && isThumbsUp(rightHand.metrics)) {
+        return {
+          command: "ACTIVAR_SONIDO",
+          status: "ACTIVE",
+          priorityImmediate: false,
+          gestureLabel: "Ambos pulgares arriba 👍👍 (Sonido ON)",
+          heuristicScore: 0.96,
+          reason: "Ambas manos: pulgares arriba (Sonido ON)",
+          hands,
+        };
+      }
+      if (isThumbsDown(leftHand.metrics) && isThumbsDown(rightHand.metrics)) {
+        return {
+          command: "DESACTIVAR_SONIDO",
+          status: "ACTIVE",
+          priorityImmediate: false,
+          gestureLabel: "Ambos pulgares abajo 👎👎 (Sonido OFF)",
+          heuristicScore: 0.96,
+          reason: "Ambas manos: pulgares abajo (Sonido OFF)",
+          hands,
+        };
+      }
+      if (isOpenFive(leftHand.metrics) && isOpenFive(rightHand.metrics)) {
+        return {
+          command: "CONTROL_REMOTO",
+          status: "ACTIVE",
+          priorityImmediate: false,
+          gestureLabel: "Ambas palmas abiertas 🖐️🖐️ (Velocidad)",
+          heuristicScore: 0.95,
+          reason: "Ambas manos: 5 + 5 dedos abiertos (Velocidad)",
+          hands,
+        };
+      }
     }
 
     // 2. PRIORIDAD INMEDIATA: Cualquier puño cerrado solicita STOP
@@ -765,7 +823,7 @@ export function evaluateGesturePure(rawHands, options = {}) {
 }
 
 /**
- * Guía visual interactiva de los 13 movimientos (sencillos por conteo de dedos, sin calibración).
+ * Guía visual interactiva de los 13 movimientos con AMBAS MANOS (sencillos por dedos, sin calibración).
  */
 export const GESTURE_COACH_GUIDE = Object.freeze([
   Object.freeze({ id: "01", command: "ADELANTE",          hand: "LEFT",  emoji: "☝️", shortName: "Adelante",       cue: "Mano IZQ.: 1 dedo (índice)" }),
@@ -777,10 +835,10 @@ export const GESTURE_COACH_GUIDE = Object.freeze([
   Object.freeze({ id: "07", command: "SUBIR_BRAZO",       hand: "RIGHT", emoji: "☝️", shortName: "Subir Brazo",    cue: "Mano DER.: 1 dedo (índice)" }),
   Object.freeze({ id: "08", command: "BAJAR_BRAZO",       hand: "RIGHT", emoji: "✌️", shortName: "Bajar Brazo",    cue: "Mano DER.: 2 dedos (en V)" }),
   Object.freeze({ id: "09", command: "LUZ_LED",           hand: "RIGHT", emoji: "👌", shortName: "Luz / LED",      cue: "Mano DER.: seña OK" }),
-  Object.freeze({ id: "10", command: "ACTIVAR_SONIDO",    hand: "RIGHT", emoji: "👍", shortName: "Sonido ON",      cue: "Mano DER.: pulgar arriba" }),
-  Object.freeze({ id: "11", command: "DESACTIVAR_SONIDO", hand: "RIGHT", emoji: "👎", shortName: "Sonido OFF",     cue: "Mano DER.: pulgar abajo" }),
-  Object.freeze({ id: "12", command: "CONTROL_REMOTO",    hand: "RIGHT", emoji: "🖐️", shortName: "Velocidad",      cue: "Mano DER.: 5 dedos abiertos" }),
-  Object.freeze({ id: "13", command: "DETENER",           hand: "BOTH",  emoji: "✊", shortName: "Detener (STOP)", cue: "Puño cerrado o bajar la mano" }),
+  Object.freeze({ id: "10", command: "ACTIVAR_SONIDO",    hand: "BOTH",  emoji: "👍👍", shortName: "Sonido ON",    cue: "AMBAS manos: pulgares arriba" }),
+  Object.freeze({ id: "11", command: "DESACTIVAR_SONIDO", hand: "BOTH",  emoji: "👎👎", shortName: "Sonido OFF",   cue: "AMBAS manos: pulgares abajo" }),
+  Object.freeze({ id: "12", command: "CONTROL_REMOTO",    hand: "BOTH",  emoji: "🖐️🖐️", shortName: "Velocidad",    cue: "AMBAS manos: 5+5 dedos abiertos" }),
+  Object.freeze({ id: "13", command: "DETENER",           hand: "STOP",  emoji: "✊✊", shortName: "Detener (STOP)", cue: "Ambos puños (o 1 puño / bajar manos)" }),
 ]);
 
 /**
@@ -857,21 +915,30 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
       };
     }
 
+    if (guideItem.hand === "BOTH") {
+      if (!left || !right) {
+        return {
+          tone: "guide",
+          matched: false,
+          title: `👐 Muestra AMBAS manos para ${guideItem.id} · ${guideItem.shortName} ${guideItem.emoji}`,
+          hint: `${guideItem.cue}. Levanta izquierda y derecha juntas frente a la cámara.`,
+        };
+      }
+      return {
+        tone: "guide",
+        matched: false,
+        title: `🎯 ${guideItem.cue} ${guideItem.emoji}`,
+        hint: "Mantén la misma postura con ambas manos juntas medio segundo.",
+      };
+    }
+
     if (guideItem.hand === "LEFT") {
       if (!left && right) {
         return {
           tone: "warn",
           matched: false,
           title: `🔄 Usa tu mano IZQUIERDA (${guideItem.id} · ${guideItem.shortName})`,
-          hint: `Conducción (01–04) va con mano IZQUIERDA. ${guideItem.cue}.`,
-        };
-      }
-      if (left && right) {
-        return {
-          tone: "warn",
-          matched: false,
-          title: "☝️ Muestra solo tu mano IZQUIERDA",
-          hint: "Baja la mano derecha para evitar conflicto.",
+          hint: `Conducción (01–04) va con mano IZQUIERDA. ${guideItem.cue} (la derecha puede quedar abierta en descanso).`,
         };
       }
       if (left) {
@@ -879,7 +946,7 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
           tone: "guide",
           matched: false,
           title: `🎯 ${guideItem.cue} ${guideItem.emoji}`,
-          hint: `Ahora se detectan ${left.metrics.fourFingerExtendedCount} dedos largos en tu mano IZQUIERDA (${left.gestureLabel}).`,
+          hint: `Mano IZQ.: ${left.metrics.fourFingerExtendedCount} dedos largos (${left.gestureLabel}).`,
         };
       }
     }
@@ -890,15 +957,7 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
           tone: "warn",
           matched: false,
           title: `🔄 Usa tu mano DERECHA (${guideItem.id} · ${guideItem.shortName})`,
-          hint: `Brazo, cabina y funciones (05–12) van con mano DERECHA. ${guideItem.cue}.`,
-        };
-      }
-      if (left && right) {
-        return {
-          tone: "warn",
-          matched: false,
-          title: "☝️ Muestra solo tu mano DERECHA",
-          hint: "Baja la mano izquierda para evitar conflicto.",
+          hint: `Brazo, cabina y luz (05–09) van con mano DERECHA. ${guideItem.cue} (la izquierda puede quedar abierta en descanso).`,
         };
       }
       if (right) {
@@ -911,20 +970,11 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
             hint: "Mantén estirados los otros 3 dedos (medio, anular y meñique).",
           };
         }
-        if (guideItem.command === "ACTIVAR_SONIDO" || guideItem.command === "DESACTIVAR_SONIDO") {
-          const dirTxt = guideItem.command === "ACTIVAR_SONIDO" ? "ARRIBA 👍" : "ABAJO 👎";
-          return {
-            tone: "guide",
-            matched: false,
-            title: `Cierra los 4 dedos y apunta el pulgar hacia ${dirTxt}`,
-            hint: `Tienes ${m.fourFingerExtendedCount} dedos largos abiertos; ciérralos dejando solo el pulgar ${dirTxt}.`,
-          };
-        }
         return {
           tone: "guide",
           matched: false,
           title: `🎯 ${guideItem.cue} ${guideItem.emoji}`,
-          hint: `Ahora se detectan ${m.fourFingerExtendedCount} dedos largos (${right.gestureLabel}).`,
+          hint: `Mano DER.: ${m.fourFingerExtendedCount} dedos largos (${right.gestureLabel}).`,
         };
       }
     }
@@ -966,12 +1016,12 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
   return {
     tone: "neutral",
     matched: false,
-    title: "✨ Izquierda (1–4 dedos) conduce · Derecha (1–5 / OK / 👍👎) brazo y funciones",
+    title: "👐 Izq. (1–4) conduce · Der. (1–4 / OK) brazo y luz · Ambas (👍👍/👎👎/🖐️🖐️/✊✊) extras y STOP",
     hint:
       latched && latched !== "DETENER"
         ? isHoldMode
           ? `Soltando gesto (${latched}) -> deteniendo carrito...`
           : `Estado retenido: ${latched}. Haz puño o pulsa DETENER para parar.`
-        : "El carrito se mueve mientras mantengas el gesto en tu mano y se detiene al bajarla.",
+        : "Puedes tener ambas manos visibles (palma abierta = descanso). El carrito se mueve mientras mantengas la seña.",
   };
 }

@@ -18,7 +18,7 @@
  *   si hay canal disponible y descarta cualquier estado pendiente (CERO reproducción tras reconectar).
  */
 
-import { OFFICIAL_CATALOG, SAFETY_DEFAULTS } from "./config.js?v=10.0";
+import { OFFICIAL_CATALOG, SAFETY_DEFAULTS } from "./config.js?v=10.1";
 
 function createIdleConfirmProgress(thresholdMs = SAFETY_DEFAULTS.STABLE_CONFIRM_MS) {
   return {

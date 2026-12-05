@@ -8,11 +8,11 @@
  * - Red existente de EXCAVADORA IOT (`dispatchFromCv`, `api`, `wsClient`, RBAC y `Monitoreo`).
  */
 
-import { GESTURE_DEFAULTS, SAFETY_DEFAULTS } from "./config.js?v=10.0";
-import { CameraManager } from "./camera.js?v=10.0";
-import { HandTracker } from "./hand-tracker.js?v=10.0";
-import { GestureEngine, GESTURE_COACH_GUIDE, getCoachFeedback } from "./gesture-engine.js?v=10.0";
-import { CommandController } from "./command-controller.js?v=10.0";
+import { GESTURE_DEFAULTS, SAFETY_DEFAULTS } from "./config.js?v=10.1";
+import { CameraManager } from "./camera.js?v=10.1";
+import { HandTracker } from "./hand-tracker.js?v=10.1";
+import { GestureEngine, GESTURE_COACH_GUIDE, getCoachFeedback } from "./gesture-engine.js?v=10.1";
+import { CommandController } from "./command-controller.js?v=10.1";
 
 function formatClock(date = new Date()) {
   const hh = String(date.getHours()).padStart(2, "0");
@@ -158,7 +158,9 @@ export class ExcavatorCvController {
 
       const tag = document.createElement("span");
       tag.className = "cv-int-tile-code";
-      tag.textContent = `${item.id} · ${item.hand === "LEFT" ? "IZQ" : item.hand === "RIGHT" ? "DER" : "STOP"}`;
+      const sideTag =
+        item.hand === "LEFT" ? "IZQ" : item.hand === "RIGHT" ? "DER" : item.hand === "BOTH" ? "2 MANOS" : "STOP";
+      tag.textContent = `${item.id} · ${sideTag}`;
 
       top.appendChild(em);
       top.appendChild(tag);
