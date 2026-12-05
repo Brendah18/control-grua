@@ -12,7 +12,7 @@
  *   de `heuristicScore` (indicador heurístico geométrico del gesto).
  */
 
-import { GESTURE_DEFAULTS } from "./config.js?v=10.2";
+import { GESTURE_DEFAULTS } from "./config.js?v=10.3";
 
 /**
  * Conexiones anatómicas estándar de MediaPipe Hand Landmarker (21 nodos).
@@ -147,12 +147,12 @@ export function extractHandMetrics(landmarks, thresholds = GESTURE_DEFAULTS) {
 
     const extended =
       pipAngle >= thresholds.fingerExtendedAngleDeg &&
-      dipAngle >= thresholds.fingerExtendedAngleDeg - 12 &&
-      extensionRatio > 1.08;
+      dipAngle >= thresholds.fingerExtendedAngleDeg - 10 &&
+      extensionRatio > 1.12;
 
     const curled =
       pipAngle <= thresholds.fingerCurledAngleDeg ||
-      extensionRatio < 0.98;
+      extensionRatio < 0.96;
 
     return {
       pipAngle: Number(pipAngle.toFixed(1)),

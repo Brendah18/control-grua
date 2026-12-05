@@ -10,8 +10,8 @@
  * - Ajuste automático de resolución de Canvas al video real y coordenadas en espejo sin invertir lateralidad.
  */
 
-import { MEDIAPIPE_CONFIG, SAFETY_DEFAULTS } from "./config.js?v=10.2";
-import { HAND_CONNECTIONS } from "./gesture-engine.js?v=10.2";
+import { MEDIAPIPE_CONFIG, SAFETY_DEFAULTS } from "./config.js?v=10.3";
+import { HAND_CONNECTIONS } from "./gesture-engine.js?v=10.3";
 
 export class HandTracker {
   constructor({ canvasElement, mirroredDisplay = true, maxFps = SAFETY_DEFAULTS.MAX_INFERENCE_FPS } = {}) {

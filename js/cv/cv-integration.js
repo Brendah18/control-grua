@@ -8,11 +8,11 @@
  * - Red existente de EXCAVADORA IOT (`dispatchFromCv`, `api`, `wsClient`, RBAC y `Monitoreo`).
  */
 
-import { GESTURE_DEFAULTS, SAFETY_DEFAULTS } from "./config.js?v=10.2";
-import { CameraManager } from "./camera.js?v=10.2";
-import { HandTracker } from "./hand-tracker.js?v=10.2";
-import { GestureEngine, GESTURE_COACH_GUIDE, getCoachFeedback } from "./gesture-engine.js?v=10.2";
-import { CommandController } from "./command-controller.js?v=10.2";
+import { GESTURE_DEFAULTS, SAFETY_DEFAULTS } from "./config.js?v=10.3";
+import { CameraManager } from "./camera.js?v=10.3";
+import { HandTracker } from "./hand-tracker.js?v=10.3";
+import { GestureEngine, GESTURE_COACH_GUIDE, getCoachFeedback } from "./gesture-engine.js?v=10.3";
+import { CommandController } from "./command-controller.js?v=10.3";
 
 function formatClock(date = new Date()) {
   const hh = String(date.getHours()).padStart(2, "0");
@@ -229,16 +229,16 @@ export class ExcavatorCvController {
     this.el.chkStrictFilter?.addEventListener("change", (e) => {
       const strict = Boolean(e.target.checked);
       this.gestureEngine.updateThresholds({
-        minPalmSize: strict ? 0.135 : 0.095,
-        edgeMargin: strict ? 0.06 : 0.025,
-        minHandednessScore: strict ? 0.78 : 0.6,
+        minPalmSize: strict ? 0.145 : 0.1,
+        edgeMargin: strict ? 0.07 : 0.03,
+        minHandednessScore: strict ? 0.82 : 0.65,
       });
-      this.controller.maxPalmVelocityPerSec = strict ? 0.45 : 0.9;
+      this.controller.maxPalmVelocityPerSec = strict ? 0.32 : 0.8;
       this.log(
         "info",
         strict
-          ? "Filtro anti-sensibilidad MÁXIMO activado (ignora movimientos rápidos, manos lejanas y bordes)."
-          : "Filtro anti-sensibilidad en nivel normal."
+          ? "Filtro CERO sensibilidad activado (exige mano cerca, quieta y dedos bien definidos)."
+          : "Filtro de sensibilidad en nivel normal."
       );
     });
 
