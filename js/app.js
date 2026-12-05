@@ -11,7 +11,7 @@ import { api } from "./api.js?v=7.1";
 import { IoTWebSocketClient, destelloVisualControl, limpiarDestellosVisuales } from "./websocket.js?v=7.1";
 import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
-import { ExcavatorCvController } from "./cv/cv-integration.js?v=8.0";
+import { ExcavatorCvController } from "./cv/cv-integration.js?v=10.0";
 import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=9.0";
 
 class PlatformApp {
@@ -867,6 +867,9 @@ class PlatformApp {
       else el.classList.add("d-none");
     });
 
+    if (targetView !== "cv") {
+      this.stopAllKeepAlives();
+    }
     this.cvModule?.setViewActive(targetView === "cv");
     this.sensorsModule?.setViewActive(targetView === "sensores");
 
@@ -878,8 +881,11 @@ class PlatformApp {
   }
 
   /**
-   * Puente seguro desde el módulo VISIÓN CV hacia el despachador real de EXCAVADORA IOT
-   * (respeta RBAC, Light LED Prender/Apagar, Sonido, Velocidad y Monitoreo sin duplicar red).
+   * Puente seguro desde el módulo VISIÓN CV hacia el despachador real de EXCAVADORA IOT:
+   * - Respeta RBAC, Light LED Prender/Apagar, Sonido, Velocidad y Monitoreo sin duplicar red.
+   * - Para movimientos continuos (01..08), mantiene un keep-alive silencioso (PUT /api/estado cada 360 ms)
+   *   mientras sostengas el gesto en la mano, igual que el Joystick, para que el carrito físico siga
+   *   moviéndose continuamente hasta que bajes la mano, cierres el puño o presiones DETENER.
    */
   async executeCvCommand(cmd) {
     const normalized = this.normalizeCommandKey(cmd?.nombre);
@@ -893,7 +899,17 @@ class PlatformApp {
     }
 
     const isPriority = normalized === "DETENER";
-    if (normalized === "LUZ_LED") {
+    const isDiscrete =
+      normalized === "LUZ_LED" ||
+      normalized === "ACTIVAR_SONIDO" ||
+      normalized === "DESACTIVAR_SONIDO" ||
+      normalized === "CONTROL_REMOTO";
+
+    if (isPriority) {
+      this.stopAllKeepAlives();
+      this.comandoActivo = null;
+      await this.dispatchCommand("DETENER", true, "PRIORIDAD-DETENER");
+    } else if (normalized === "LUZ_LED") {
       this.lightEnabled = !this.lightEnabled;
       this.updateLightButtonsUi();
       await this.dispatchCommand("LUZ_LED", false, this.lightEnabled ? "WEB-LUZ-ON" : "WEB-LUZ-OFF");
@@ -911,7 +927,26 @@ class PlatformApp {
       api.ajustarVelocidad(targetSpeed, CONFIG.VEHICULO_ID);
       await this.dispatchCommand("CONTROL_REMOTO", false, "CV-GESTOS");
     } else {
-      await this.dispatchCommand(normalized, isPriority, isPriority ? "PRIORIDAD-DETENER" : "CV-GESTOS");
+      // Movimiento continuo (01..08): enviar 1 POST y mantener keep-alive mientras siga el gesto activo
+      this.stopAllKeepAlives();
+      const mySeq = this._controlSeq;
+      this.comandoActivo = normalized;
+      await this.dispatchCommand(normalized, false, "CV-GESTOS");
+
+      if (!isDiscrete && this.currentView === "cv" && this._controlSeq === mySeq && !this.isDemoRunning) {
+        this._holdRepeatTimer = window.setInterval(() => {
+          if (
+            this.currentView === "cv" &&
+            this.comandoActivo === normalized &&
+            !this.isDemoRunning &&
+            this._controlSeq === mySeq
+          ) {
+            this.sendHoldKeepAlive(normalized, mySeq);
+          } else {
+            this.stopAllKeepAlives();
+          }
+        }, 360);
+      }
     }
 
     return { ok: true, status: 200, data: { evento: "MOVIMIENTO_INDIVIDUAL", comando: normalized } };

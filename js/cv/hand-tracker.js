@@ -10,8 +10,8 @@
  * - Ajuste automático de resolución de Canvas al video real y coordenadas en espejo sin invertir lateralidad.
  */
 
-import { MEDIAPIPE_CONFIG, SAFETY_DEFAULTS } from "./config.js";
-import { HAND_CONNECTIONS } from "./gesture-engine.js";
+import { MEDIAPIPE_CONFIG, SAFETY_DEFAULTS } from "./config.js?v=10.0";
+import { HAND_CONNECTIONS } from "./gesture-engine.js?v=10.0";
 
 export class HandTracker {
   constructor({ canvasElement, mirroredDisplay = true, maxFps = SAFETY_DEFAULTS.MAX_INFERENCE_FPS } = {}) {
@@ -159,54 +159,7 @@ export class HandTracker {
 
     if (w === 0 || h === 0) return;
 
-    // 1. Dibujar guía visual direccional de zona muerta para mano izquierda (▲ ADELANTE / ▼ ATRÁS / ◀ IZQ / ▶ DER)
-    if (calibration) {
-      const cx = calibration.neutralCenter.x * w;
-      const cy = calibration.neutralCenter.y * h;
-      const ry = Math.max(30, (thresholds?.verticalEnterNorm ?? 0.12) * h);
-
-      ctx.save();
-      ctx.strokeStyle = calibration.calibrated ? "rgba(16, 185, 129, 0.72)" : "rgba(168, 85, 247, 0.55)";
-      ctx.fillStyle = calibration.calibrated ? "rgba(16, 185, 129, 0.1)" : "rgba(168, 85, 247, 0.08)";
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.arc(cx, cy, ry, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Cruz central calibrada
-      ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.moveTo(cx - 8, cy);
-      ctx.lineTo(cx + 8, cy);
-      ctx.moveTo(cx, cy - 8);
-      ctx.lineTo(cx, cy + 8);
-      ctx.stroke();
-
-      // Etiquetas direccionales alrededor del círculo para saber exactamente dónde poner la mano izquierda
-      ctx.font = "800 11px Nunito, system-ui, sans-serif";
-      ctx.textAlign = "center";
-      const drawDirBadge = (txt, bx, by, active) => {
-        const tw = ctx.measureText(txt).width + 12;
-        ctx.fillStyle = active ? "rgba(16, 185, 129, 0.92)" : "rgba(28, 12, 52, 0.74)";
-        roundRect(ctx, bx - tw / 2, by - 10, tw, 18, 9);
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(txt, bx, by + 3);
-      };
-
-      const leftCmd = evalResult?.hands?.LEFT?.command;
-      drawDirBadge("▲ 01 ADELANTE", cx, Math.max(24, cy - ry - 14), leftCmd === "ADELANTE");
-      drawDirBadge("▼ 02 ATRÁS", cx, Math.min(h - 16, cy + ry + 18), leftCmd === "ATRAS");
-      drawDirBadge("◀ 03 IZQ", Math.max(44, cx - ry - 38), cy, leftCmd === "GIRAR_IZQUIERDA");
-      drawDirBadge("04 DER ▶", Math.min(w - 44, cx + ry + 38), cy, leftCmd === "GIRAR_DERECHA");
-
-      ctx.textAlign = "left";
-      ctx.restore();
-    }
-
-    // 1B. Píldora HUD superior en vivo sobre el video (confirmando / retenido / movimiento rápido)
+    // 1. Píldora HUD superior en vivo sobre el video (confirmando / moviendo / detenido)
     if (controllerSnap) {
       const prog = controllerSnap.confirmProgress;
       const latched = controllerSnap.ultimoComandoEnviado;
@@ -225,7 +178,9 @@ export class HandTracker {
         hudBg = prog.isStop ? "rgba(190, 18, 60, 0.9)" : "rgba(126, 34, 206, 0.88)";
         hudBorder = prog.isStop ? "#fda4af" : "#f9a8d4";
       } else if (latched && latched !== "DETENER") {
-        hudText = `✅ ACTIVO (RETENIDO): ${latched}`;
+        hudText = controllerSnap.latchMode
+          ? `✅ ACTIVO (RETENIDO): ${latched}`
+          : `🚗 MOVIENDO (mantén gesto): ${latched}`;
         hudBg = "rgba(6, 95, 70, 0.88)";
         hudBorder = "#6ee7b7";
       } else if (latched === "DETENER") {

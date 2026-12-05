@@ -18,7 +18,7 @@
  *   si hay canal disponible y descarta cualquier estado pendiente (CERO reproducción tras reconectar).
  */
 
-import { OFFICIAL_CATALOG, SAFETY_DEFAULTS } from "./config.js";
+import { OFFICIAL_CATALOG, SAFETY_DEFAULTS } from "./config.js?v=10.0";
 
 function createIdleConfirmProgress(thresholdMs = SAFETY_DEFAULTS.STABLE_CONFIRM_MS) {
   return {
@@ -413,7 +413,8 @@ export class CommandController {
         return { action: "IDLE", command: this.ultimoComandoEnviado };
       }
 
-      // Modo opcional Auto-STOP por pérdida (solo si el usuario desactiva manualmente el enclavamiento)
+      // Modo MANTENER EN LA MANO (predeterminado): al bajar/quitar la mano (> lossTimeoutMs),
+      // detiene los motores automáticamente; si era una función discreta (Luz/Sonido/Vel), solo vuelve a reposo.
       if (this.ultimoComandoEnviado && this.ultimoComandoEnviado !== "DETENER") {
         if (this.lossOrAmbiguousSinceMs === null) {
           this.lossOrAmbiguousSinceMs = timestampMs;
@@ -421,9 +422,16 @@ export class CommandController {
         const elapsed = timestampMs - this.lossOrAmbiguousSinceMs;
         if (elapsed >= this.lossTimeoutMs) {
           this.lossOrAmbiguousSinceMs = null;
+          const prevEntry = this.resolveCommandEntry(this.ultimoComandoEnviado);
+          if (prevEntry?.discreto) {
+            this.ultimoComandoEnviado = null;
+            this.activeCommand = null;
+            this.emitState();
+            return { action: "DISCRETE_RELEASED" };
+          }
           this.triggerDispatch("DETENER", {
             isPriorityStop: true,
-            reason: `Auto-STOP tras ${Math.round(elapsed)} ms (${evalResult.status})`,
+            reason: `Mano retirada (${Math.round(elapsed)} ms) -> DETENER automático`,
             timestampMs,
           });
           return { action: "DISPATCH_LOSS_STOP", command: "DETENER" };
@@ -443,20 +451,21 @@ export class CommandController {
     this.lossOrAmbiguousSinceMs = null;
     const targetCmd = evalResult.command;
 
-    // Filtro anti-movimientos ajenos: si la mano se está desplazando rápido, no avanzar confirmación
+    // Si ya es el comando activo en tu mano, mantenerlo suavemente sin cortarlo por mover tantito la mano
+    if (this.ultimoComandoEnviado === targetCmd) {
+      this.movingTooFast = false;
+      this.candidateCommand = null;
+      this.candidateSinceMs = null;
+      this.confirmProgress = createIdleConfirmProgress(this.stableConfirmMs);
+      return { action: "HOLD_ACTIVE", command: targetCmd };
+    }
+
+    // Filtro anti-movimientos ajenos: si la mano se está desplazando rápido al entrar un gesto nuevo, ignorar
     if (this.checkPalmVelocity(evalResult, timestampMs)) {
       this.candidateCommand = null;
       this.candidateSinceMs = null;
       this.confirmProgress = createIdleConfirmProgress(this.stableConfirmMs);
       return { action: "MOVING_TOO_FAST", command: this.ultimoComandoEnviado };
-    }
-
-    // Enclavamiento de Estado Único: si ya es el último comando enviado, NO reenviar ni re-confirmar
-    if (this.ultimoComandoEnviado === targetCmd) {
-      this.candidateCommand = null;
-      this.candidateSinceMs = null;
-      this.confirmProgress = createIdleConfirmProgress(this.stableConfirmMs);
-      return { action: "HOLD_ACTIVE", command: targetCmd };
     }
 
     // Hold-Time Debounce continuo de 350 ms antes de aceptar un cambio de comando

@@ -12,7 +12,7 @@
  *   de `heuristicScore` (indicador heurístico geométrico del gesto).
  */
 
-import { GESTURE_DEFAULTS } from "./config.js";
+import { GESTURE_DEFAULTS } from "./config.js?v=10.0";
 
 /**
  * Conexiones anatómicas estándar de MediaPipe Hand Landmarker (21 nodos).
@@ -325,11 +325,17 @@ export class GestureEngine {
   }
 
   /**
-   * Interpreta la mano IZQUIERDA (desplazamiento 01..04 por inclinación 0->9 y centro calibrado + STOP por puño).
+   * Interpreta la mano IZQUIERDA (conducción 01..04 por conteo sencillo de dedos 1–4;
+   * independiente de la posición o inclinación de la mano para cero falsos disparos).
+   * - Puño cerrado: 13 DETENER
+   * - 1 dedo (índice): 01 ADELANTE
+   * - 2 dedos (índice + medio): 02 ATRAS
+   * - 3 dedos (índice + medio + anular): 03 GIRAR_IZQUIERDA
+   * - 4 dedos (4 dedos largos, pulgar guardado): 04 GIRAR_DERECHA
+   * - 5 dedos abiertos: NEUTRO / descanso (evita disparos al abrir la mano)
    */
   classifyLeftHand(metrics) {
-    const cfg = this.config;
-    const cal = this.calibration;
+    const { thumb, index, middle, ring, pinky } = metrics.fingers;
 
     if (metrics.isFist) {
       this.prevLeftCommand = "DETENER";
@@ -339,133 +345,81 @@ export class GestureEngine {
         status: "PRIORITY_STOP",
         heuristicScore: 0.96,
         metrics,
-        details: {
-          deltaAngleDeg: 0,
-          verticalOffset: 0,
-          scaleRatio: 1,
-        },
       };
     }
 
-    // Requiere palma abierta (>= 3 de los 4 dedos largos extendidos) para evitar disparos accidentales
-    if (metrics.fourFingerExtendedCount < 3) {
+    // 1 dedo (solo índice arriba; pulgar relajado permitido para máxima comodidad) -> 01 ADELANTE
+    if (index.extended && middle.curled && ring.curled && pinky.curled) {
+      this.prevLeftCommand = "ADELANTE";
+      return {
+        command: "ADELANTE",
+        gestureLabel: "1 dedo izq. ☝️ (Adelante)",
+        status: "ACTIVE",
+        heuristicScore: 0.95,
+        metrics,
+      };
+    }
+
+    // 2 dedos (índice + medio en V) -> 02 ATRAS
+    if (index.extended && middle.extended && ring.curled && pinky.curled) {
+      this.prevLeftCommand = "ATRAS";
+      return {
+        command: "ATRAS",
+        gestureLabel: "2 dedos izq. ✌️ (Atrás)",
+        status: "ACTIVE",
+        heuristicScore: 0.95,
+        metrics,
+      };
+    }
+
+    // 3 dedos (índice + medio + anular) -> 03 GIRAR_IZQUIERDA
+    if (index.extended && middle.extended && ring.extended && pinky.curled) {
+      this.prevLeftCommand = "GIRAR_IZQUIERDA";
+      return {
+        command: "GIRAR_IZQUIERDA",
+        gestureLabel: "3 dedos izq. 🤟 (Girar Izquierda)",
+        status: "ACTIVE",
+        heuristicScore: 0.93,
+        metrics,
+      };
+    }
+
+    // 4 dedos largos (pulgar guardado) -> 04 GIRAR_DERECHA
+    if (index.extended && middle.extended && ring.extended && pinky.extended && !thumb.extended) {
+      this.prevLeftCommand = "GIRAR_DERECHA";
+      return {
+        command: "GIRAR_DERECHA",
+        gestureLabel: "4 dedos izq. 🖖 (Girar Derecha)",
+        status: "ACTIVE",
+        heuristicScore: 0.93,
+        metrics,
+      };
+    }
+
+    // 5 dedos abiertos con mano izquierda -> NEUTRO (descanso seguro)
+    if (thumb.extended && index.extended && middle.extended && ring.extended && pinky.extended) {
       this.prevLeftCommand = null;
       return {
         command: null,
-        gestureLabel: "Postura ambigua (izq.)",
-        status: "AMBIGUOUS",
-        heuristicScore: 0.25,
+        gestureLabel: "Palma abierta izq. (Descanso / Neutro)",
+        status: "NEUTRAL",
+        heuristicScore: 0.92,
         metrics,
-        details: {
-          deltaAngleDeg: normalizeAngleDeltaDeg(metrics.palmVector.angleDeg, cal.neutralAngleDeg),
-          verticalOffset: Number((cal.neutralCenter.y - metrics.palmCenter.y).toFixed(3)),
-          scaleRatio: Number((metrics.palmSize / Math.max(cal.neutralPalmSize, 0.05)).toFixed(2)),
-        },
       };
     }
 
-    const deltaAngle = normalizeAngleDeltaDeg(metrics.palmVector.angleDeg, cal.neutralAngleDeg);
-    const verticalOffset = cal.neutralCenter.y - metrics.palmCenter.y; // positivo = arriba, negativo = abajo
-    const scaleRatio = metrics.palmSize / Math.max(cal.neutralPalmSize, 0.05);
-
-    const details = {
-      deltaAngleDeg: Number(deltaAngle.toFixed(1)),
-      verticalOffset: Number(verticalOffset.toFixed(3)),
-      scaleRatio: Number(scaleRatio.toFixed(2)),
-    };
-
-    // Palma invertida apuntando hacia abajo (dy > 0 cerca de +90° -> deltaAngle cercano a +-180°) => ATRAS
-    const isPointingDown = Math.abs(deltaAngle) >= 135;
-    if (isPointingDown) {
-      this.prevLeftCommand = "ATRAS";
-      return {
-        command: "ATRAS",
-        gestureLabel: "Palma inclinada abajo (ATRÁS)",
-        status: "ACTIVE",
-        heuristicScore: clamp((Math.abs(deltaAngle) - 120) / 60, 0.6, 0.98),
-        metrics,
-        details,
-      };
-    }
-
-    // Histéresis para giro izquierdo / derecho por inclinación del vector 0->9
-    const leftThresh = this.prevLeftCommand === "GIRAR_IZQUIERDA" ? cfg.tiltExitDeg : cfg.tiltEnterDeg;
-    const rightThresh = this.prevLeftCommand === "GIRAR_DERECHA" ? cfg.tiltExitDeg : cfg.tiltEnterDeg;
-
-    if (deltaAngle <= -leftThresh) {
-      this.prevLeftCommand = "GIRAR_IZQUIERDA";
-      const margin = clamp((Math.abs(deltaAngle) - cfg.tiltExitDeg) / 35, 0.55, 0.98);
-      return {
-        command: "GIRAR_IZQUIERDA",
-        gestureLabel: `Inclinación izquierda (${deltaAngle.toFixed(0)}°)`,
-        status: "ACTIVE",
-        heuristicScore: Number(margin.toFixed(2)),
-        metrics,
-        details,
-      };
-    }
-
-    if (deltaAngle >= rightThresh) {
-      this.prevLeftCommand = "GIRAR_DERECHA";
-      const margin = clamp((deltaAngle - cfg.tiltExitDeg) / 35, 0.55, 0.98);
-      return {
-        command: "GIRAR_DERECHA",
-        gestureLabel: `Inclinación derecha (+${deltaAngle.toFixed(0)}°)`,
-        status: "ACTIVE",
-        heuristicScore: Number(margin.toFixed(2)),
-        metrics,
-        details,
-      };
-    }
-
-    // Dentro del cono vertical neutro: arriba / empuje frontal = ADELANTE, abajo = ATRAS
-    const upThresh = this.prevLeftCommand === "ADELANTE" ? cfg.verticalExitNorm : cfg.verticalEnterNorm;
-    const downThresh = this.prevLeftCommand === "ATRAS" ? cfg.verticalExitNorm : cfg.verticalEnterNorm;
-
-    if (verticalOffset >= upThresh || (cal.calibrated && scaleRatio >= cfg.forwardScaleEnter)) {
-      this.prevLeftCommand = "ADELANTE";
-      const margin = clamp(
-        Math.max(verticalOffset / (cfg.verticalEnterNorm * 1.8), (scaleRatio - 1) / 0.45),
-        0.55,
-        0.97
-      );
-      return {
-        command: "ADELANTE",
-        gestureLabel: "Palma elevada / avance (ADELANTE)",
-        status: "ACTIVE",
-        heuristicScore: Number(margin.toFixed(2)),
-        metrics,
-        details,
-      };
-    }
-
-    if (verticalOffset <= -downThresh) {
-      this.prevLeftCommand = "ATRAS";
-      const margin = clamp(Math.abs(verticalOffset) / (cfg.verticalEnterNorm * 1.8), 0.55, 0.97);
-      return {
-        command: "ATRAS",
-        gestureLabel: "Palma descendida (ATRÁS)",
-        status: "ACTIVE",
-        heuristicScore: Number(margin.toFixed(2)),
-        metrics,
-        details,
-      };
-    }
-
-    // Zona muerta calibrada
     this.prevLeftCommand = null;
     return {
       command: null,
-      gestureLabel: "Zona muerta (Neutro)",
-      status: "NEUTRAL",
-      heuristicScore: 0.9,
+      gestureLabel: "Transición de dedos (izq.)",
+      status: "AMBIGUOUS",
+      heuristicScore: 0.2,
       metrics,
-      details,
     };
   }
 
   /**
-   * Interpreta la mano DERECHA (mecanismos 05..12 según dedos extendidos y pinza 4<->8 + STOP por puño).
+   * Interpreta la mano DERECHA (brazo, cabina y funciones 05..12 por conteo sencillo de dedos + OK + pulgar).
    */
   classifyRightHand(metrics) {
     const cfg = this.config;
@@ -483,7 +437,7 @@ export class GestureEngine {
       };
     }
 
-    // 2. Pinza pulgar (4) <-> índice (8) normalizada (tipo gesto OK 👌: dedo medio extendido y >=2 de medio/anular/meñique extendidos) -> LUZ_LED
+    // 2. Pinza pulgar (4) <-> índice (8) tipo OK 👌 -> 09 LUZ_LED
     const pinchThresh = this.prevRightCommand === "LUZ_LED" ? cfg.pinchExitRatio : cfg.pinchEnterRatio;
     const otherThreeExtended = Number(middle.extended) + Number(ring.extended) + Number(pinky.extended);
     if (metrics.pinchRatio <= pinchThresh && middle.extended && otherThreeExtended >= 2) {
@@ -491,20 +445,20 @@ export class GestureEngine {
       const margin = clamp(1 - metrics.pinchRatio / cfg.pinchExitRatio, 0.6, 0.98);
       return {
         command: "LUZ_LED",
-        gestureLabel: `Pinza 4↔8 / OK (ratio ${metrics.pinchRatio.toFixed(2)})`,
+        gestureLabel: `Seña OK 👌 (Luz / LED)`,
         status: "ACTIVE",
         heuristicScore: Number(margin.toFixed(2)),
         metrics,
       };
     }
 
-    // 3. Pulgar arriba 👍 / Pulgar abajo 👎 (solo pulgar extendido, otros 4 recogidos) -> SONIDO ON/OFF
+    // 3. Pulgar arriba 👍 / Pulgar abajo 👎 (4 dedos largos recogidos) -> 10 / 11 SONIDO
     if (thumb.extended && metrics.fourFingerCurledCount === 4 && metrics.fourFingerExtendedCount === 0) {
       if (thumb.verticalDelta <= -0.18) {
         this.prevRightCommand = "ACTIVAR_SONIDO";
         return {
           command: "ACTIVAR_SONIDO",
-          gestureLabel: "Pulgar arriba 👍 (Activar Sonido)",
+          gestureLabel: "Pulgar arriba 👍 (Sonido ON)",
           status: "ACTIVE",
           heuristicScore: clamp(Math.abs(thumb.verticalDelta) / 0.65, 0.65, 0.97),
           metrics,
@@ -514,7 +468,7 @@ export class GestureEngine {
         this.prevRightCommand = "DESACTIVAR_SONIDO";
         return {
           command: "DESACTIVAR_SONIDO",
-          gestureLabel: "Pulgar abajo 👎 (Desactivar Sonido)",
+          gestureLabel: "Pulgar abajo 👎 (Sonido OFF)",
           status: "ACTIVE",
           heuristicScore: clamp(thumb.verticalDelta / 0.65, 0.65, 0.97),
           metrics,
@@ -522,62 +476,62 @@ export class GestureEngine {
       }
     }
 
-    // 4. Solo índice extendido (1 dedo) -> SUBIR_BRAZO
-    if (index.extended && !middle.extended && !ring.extended && !pinky.extended && !thumb.extended) {
+    // 4. 1 dedo (índice arriba; pulgar relajado permitido) -> 07 SUBIR_BRAZO
+    if (index.extended && middle.curled && ring.curled && pinky.curled) {
       this.prevRightCommand = "SUBIR_BRAZO";
       return {
         command: "SUBIR_BRAZO",
-        gestureLabel: "1 dedo — Índice (Subir Brazo)",
+        gestureLabel: "1 dedo der. ☝️ (Subir Brazo)",
         status: "ACTIVE",
-        heuristicScore: 0.92,
+        heuristicScore: 0.94,
         metrics,
       };
     }
 
-    // 5. Índice + Medio (2 dedos / V) -> BAJAR_BRAZO
-    if (index.extended && middle.extended && !ring.extended && !pinky.extended && !thumb.extended) {
+    // 5. 2 dedos (índice + medio en V) -> 08 BAJAR_BRAZO
+    if (index.extended && middle.extended && ring.curled && pinky.curled) {
       this.prevRightCommand = "BAJAR_BRAZO";
       return {
         command: "BAJAR_BRAZO",
-        gestureLabel: "2 dedos — Índice+Medio (Bajar Brazo)",
+        gestureLabel: "2 dedos der. ✌️ (Bajar Brazo)",
+        status: "ACTIVE",
+        heuristicScore: 0.94,
+        metrics,
+      };
+    }
+
+    // 6. 3 dedos (índice + medio + anular) -> 05 MOVER_IZQUIERDA
+    if (index.extended && middle.extended && ring.extended && pinky.curled) {
+      this.prevRightCommand = "MOVER_IZQUIERDA";
+      return {
+        command: "MOVER_IZQUIERDA",
+        gestureLabel: "3 dedos der. 🤟 (Cabina Izq.)",
         status: "ACTIVE",
         heuristicScore: 0.92,
         metrics,
       };
     }
 
-    // 6. Índice + Medio + Anular (3 dedos) -> MOVER_IZQUIERDA
-    if (index.extended && middle.extended && ring.extended && !pinky.extended && !thumb.extended) {
-      this.prevRightCommand = "MOVER_IZQUIERDA";
-      return {
-        command: "MOVER_IZQUIERDA",
-        gestureLabel: "3 dedos (Mover Izquierda)",
-        status: "ACTIVE",
-        heuristicScore: 0.9,
-        metrics,
-      };
-    }
-
-    // 7. 4 dedos largos sin pulgar -> MOVER_DERECHA
+    // 7. 4 dedos largos sin pulgar -> 06 MOVER_DERECHA
     if (index.extended && middle.extended && ring.extended && pinky.extended && !thumb.extended) {
       this.prevRightCommand = "MOVER_DERECHA";
       return {
         command: "MOVER_DERECHA",
-        gestureLabel: "4 dedos (Mover Derecha)",
+        gestureLabel: "4 dedos der. 🖖 (Cabina Der.)",
         status: "ACTIVE",
-        heuristicScore: 0.9,
+        heuristicScore: 0.92,
         metrics,
       };
     }
 
-    // 8. 5 dedos abiertos (palma derecha completa) -> CONTROL_REMOTO (Velocidad)
+    // 8. 5 dedos abiertos (palma derecha completa) -> 12 CONTROL_REMOTO (Velocidad)
     if (thumb.extended && index.extended && middle.extended && ring.extended && pinky.extended) {
       this.prevRightCommand = "CONTROL_REMOTO";
       return {
         command: "CONTROL_REMOTO",
-        gestureLabel: "5 dedos abiertos (Velocidad)",
+        gestureLabel: "5 dedos der. 🖐️ (Velocidad)",
         status: "ACTIVE",
-        heuristicScore: 0.92,
+        heuristicScore: 0.93,
         metrics,
       };
     }
@@ -585,7 +539,7 @@ export class GestureEngine {
     this.prevRightCommand = null;
     return {
       command: null,
-      gestureLabel: "Postura ambigua (der.)",
+      gestureLabel: "Transición de dedos (der.)",
       status: "AMBIGUOUS",
       heuristicScore: 0.2,
       metrics,
@@ -811,22 +765,22 @@ export function evaluateGesturePure(rawHands, options = {}) {
 }
 
 /**
- * Guía visual interactiva de los 13 movimientos (en lenguaje humano claro, sin jerga matemática).
+ * Guía visual interactiva de los 13 movimientos (sencillos por conteo de dedos, sin calibración).
  */
 export const GESTURE_COACH_GUIDE = Object.freeze([
-  Object.freeze({ id: "01", command: "ADELANTE",          hand: "LEFT",  emoji: "⬆️", shortName: "Adelante",       cue: "Mano IZQUIERDA abierta arriba del círculo" }),
-  Object.freeze({ id: "02", command: "ATRAS",             hand: "LEFT",  emoji: "⬇️", shortName: "Atrás",          cue: "Mano IZQUIERDA abierta abajo del círculo" }),
-  Object.freeze({ id: "03", command: "GIRAR_IZQUIERDA",   hand: "LEFT",  emoji: "↖️", shortName: "Girar Izq.",     cue: "Mano IZQUIERDA abierta inclinada a la izq." }),
-  Object.freeze({ id: "04", command: "GIRAR_DERECHA",     hand: "LEFT",  emoji: "↗️", shortName: "Girar Der.",     cue: "Mano IZQUIERDA abierta inclinada a la der." }),
-  Object.freeze({ id: "05", command: "MOVER_IZQUIERDA",   hand: "RIGHT", emoji: "🤟", shortName: "Mover Izq.",     cue: "Mano DERECHA: 3 dedos (índice+medio+anular)" }),
-  Object.freeze({ id: "06", command: "MOVER_DERECHA",     hand: "RIGHT", emoji: "🖖", shortName: "Mover Der.",     cue: "Mano DERECHA: 4 dedos largos (pulgar guardado)" }),
-  Object.freeze({ id: "07", command: "SUBIR_BRAZO",       hand: "RIGHT", emoji: "☝️", shortName: "Subir Brazo",    cue: "Mano DERECHA: solo 1 dedo (índice arriba)" }),
-  Object.freeze({ id: "08", command: "BAJAR_BRAZO",       hand: "RIGHT", emoji: "✌️", shortName: "Bajar Brazo",    cue: "Mano DERECHA: 2 dedos (índice + medio)" }),
-  Object.freeze({ id: "09", command: "LUZ_LED",           hand: "RIGHT", emoji: "👌", shortName: "Luz / LED",      cue: "Mano DERECHA: seña OK (pulgar+índice juntos)" }),
-  Object.freeze({ id: "10", command: "ACTIVAR_SONIDO",    hand: "RIGHT", emoji: "👍", shortName: "Sonido ON",      cue: "Mano DERECHA: solo pulgar arriba" }),
-  Object.freeze({ id: "11", command: "DESACTIVAR_SONIDO", hand: "RIGHT", emoji: "👎", shortName: "Sonido OFF",     cue: "Mano DERECHA: solo pulgar abajo" }),
-  Object.freeze({ id: "12", command: "CONTROL_REMOTO",    hand: "RIGHT", emoji: "🖐️", shortName: "Velocidad",      cue: "Mano DERECHA: 5 dedos bien abiertos" }),
-  Object.freeze({ id: "13", command: "DETENER",           hand: "BOTH",  emoji: "✊", shortName: "Detener (STOP)", cue: "Puño cerrado (150 ms) o botón DETENER" }),
+  Object.freeze({ id: "01", command: "ADELANTE",          hand: "LEFT",  emoji: "☝️", shortName: "Adelante",       cue: "Mano IZQ.: 1 dedo (índice)" }),
+  Object.freeze({ id: "02", command: "ATRAS",             hand: "LEFT",  emoji: "✌️", shortName: "Atrás",          cue: "Mano IZQ.: 2 dedos (en V)" }),
+  Object.freeze({ id: "03", command: "GIRAR_IZQUIERDA",   hand: "LEFT",  emoji: "🤟", shortName: "Girar Izq.",     cue: "Mano IZQ.: 3 dedos" }),
+  Object.freeze({ id: "04", command: "GIRAR_DERECHA",     hand: "LEFT",  emoji: "🖖", shortName: "Girar Der.",     cue: "Mano IZQ.: 4 dedos (sin pulgar)" }),
+  Object.freeze({ id: "05", command: "MOVER_IZQUIERDA",   hand: "RIGHT", emoji: "🤟", shortName: "Cabina Izq.",    cue: "Mano DER.: 3 dedos" }),
+  Object.freeze({ id: "06", command: "MOVER_DERECHA",     hand: "RIGHT", emoji: "🖖", shortName: "Cabina Der.",    cue: "Mano DER.: 4 dedos (sin pulgar)" }),
+  Object.freeze({ id: "07", command: "SUBIR_BRAZO",       hand: "RIGHT", emoji: "☝️", shortName: "Subir Brazo",    cue: "Mano DER.: 1 dedo (índice)" }),
+  Object.freeze({ id: "08", command: "BAJAR_BRAZO",       hand: "RIGHT", emoji: "✌️", shortName: "Bajar Brazo",    cue: "Mano DER.: 2 dedos (en V)" }),
+  Object.freeze({ id: "09", command: "LUZ_LED",           hand: "RIGHT", emoji: "👌", shortName: "Luz / LED",      cue: "Mano DER.: seña OK" }),
+  Object.freeze({ id: "10", command: "ACTIVAR_SONIDO",    hand: "RIGHT", emoji: "👍", shortName: "Sonido ON",      cue: "Mano DER.: pulgar arriba" }),
+  Object.freeze({ id: "11", command: "DESACTIVAR_SONIDO", hand: "RIGHT", emoji: "👎", shortName: "Sonido OFF",     cue: "Mano DER.: pulgar abajo" }),
+  Object.freeze({ id: "12", command: "CONTROL_REMOTO",    hand: "RIGHT", emoji: "🖐️", shortName: "Velocidad",      cue: "Mano DER.: 5 dedos abiertos" }),
+  Object.freeze({ id: "13", command: "DETENER",           hand: "BOTH",  emoji: "✊", shortName: "Detener (STOP)", cue: "Puño cerrado o bajar la mano" }),
 ]);
 
 /**
@@ -835,6 +789,7 @@ export const GESTURE_COACH_GUIDE = Object.freeze([
 export function getCoachFeedback(evalResult, targetCommand = null, thresholds = GESTURE_DEFAULTS, controllerSnap = null) {
   const prog = controllerSnap?.confirmProgress;
   const latched = controllerSnap?.ultimoComandoEnviado;
+  const isHoldMode = controllerSnap ? !controllerSnap.latchMode : true;
   const movingFast = Boolean(controllerSnap?.movingTooFast);
   const guideItem = targetCommand ? GESTURE_COACH_GUIDE.find((g) => g.command === targetCommand) : null;
 
@@ -842,8 +797,8 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
     return {
       tone: "warn",
       matched: false,
-      title: "✋ Mantén tu mano quieta un instante",
-      hint: "Movimiento rápido ignorado (filtro anti-movimientos ajenos). Sostén la postura firme.",
+      title: "✋ Quieta medio segundo para iniciar el gesto",
+      hint: "Se ignoran movimientos rápidos de las manos; sostén la seña firme 0.5 s.",
     };
   }
 
@@ -852,15 +807,15 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
     return {
       tone: "warn",
       matched: false,
-      title: why === "TOO_FAR" ? "📏 Acerca tu mano a la cámara" : "🎯 Centra tu mano en el cuadro",
+      title: why === "TOO_FAR" ? "📏 Acerca un poco tu mano" : "🎯 Centra tu mano en el cuadro",
       hint:
         why === "TOO_FAR"
-          ? "Tu mano está lejos (filtro anti-movimientos ajenos la ignora). Acércala al frente."
-          : "Tu mano está muy cerca del borde de la pantalla. Muévela hacia el centro.",
+          ? "Manos lejanas o de fondo se ignoran automáticamente."
+          : "Mano muy pegada al borde; muévela al centro.",
     };
   }
 
-  // Modo Práctica Guiada (usuario seleccionó un movimiento específico en la guía)
+  // Modo Práctica Guiada
   if (guideItem) {
     const detectedCmd = evalResult?.command || null;
     if (detectedCmd === guideItem.command) {
@@ -868,23 +823,25 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
         return {
           tone: "success",
           matched: true,
-          title: `✅ ¡Excelente! ${guideItem.id} · ${guideItem.shortName} confirmado`,
-          hint: "Ya lo dominas y quedó activo/retenido. Puedes bajar la mano o elegir otro gesto para practicar.",
+          title: `✅ ¡Moviendo! ${guideItem.id} · ${guideItem.shortName} activo`,
+          hint: isHoldMode
+            ? "Mientras mantengas la seña en tu mano el carrito sigue moviéndose. Baja la mano para detener."
+            : "Comando activo y retenido. Haz puño o pulsa DETENER para parar.",
         };
       }
       if (prog?.active && prog.command === guideItem.command) {
         return {
           tone: "confirming",
           matched: true,
-          title: `✨ ¡Bien! Mantén ${guideItem.id} · ${guideItem.shortName} quieto (${prog.percent}%)`,
-          hint: `Sostén la postura sin moverla (${prog.elapsedMs}/${prog.thresholdMs} ms)...`,
+          title: `✨ ¡Bien! Mantén ${guideItem.id} · ${guideItem.shortName} (${prog.percent}%)`,
+          hint: `Sostén la seña firme (${prog.elapsedMs}/${prog.thresholdMs} ms)...`,
         };
       }
       return {
         tone: "success",
         matched: true,
         title: `✅ ¡Postura correcta para ${guideItem.id} · ${guideItem.shortName}!`,
-        hint: "Mantén esa postura firme medio segundo para confirmarla.",
+        hint: "Mantén la seña en tu mano para mover el carrito.",
       };
     }
 
@@ -905,59 +862,24 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
         return {
           tone: "warn",
           matched: false,
-          title: `🔄 Cambia a tu mano IZQUIERDA (${guideItem.id} · ${guideItem.shortName})`,
-          hint: "Ahora estás mostrando tu mano DERECHA. Baja la derecha y levanta tu mano IZQUIERDA abierta.",
+          title: `🔄 Usa tu mano IZQUIERDA (${guideItem.id} · ${guideItem.shortName})`,
+          hint: `Conducción (01–04) va con mano IZQUIERDA. ${guideItem.cue}.`,
         };
       }
       if (left && right) {
         return {
           tone: "warn",
           matched: false,
-          title: "☝️ Usa solo tu mano IZQUIERDA",
-          hint: "Baja tu mano derecha para evitar conflicto y deja solo la IZQUIERDA abierta.",
+          title: "☝️ Muestra solo tu mano IZQUIERDA",
+          hint: "Baja la mano derecha para evitar conflicto.",
         };
       }
-      if (left && left.metrics.fourFingerExtendedCount < 3) {
-        return {
-          tone: "warn",
-          matched: false,
-          title: `✋ Abre bien tu mano IZQUIERDA (${guideItem.shortName})`,
-          hint: `Solo tienes ${left.metrics.fourFingerExtendedCount} dedos largos estirados; abre la palma completa.`,
-        };
-      }
-      const d = left?.details || {};
-      const tiltNeed = thresholds?.tiltEnterDeg ?? 25;
-      const vertNeed = thresholds?.verticalEnterNorm ?? 0.12;
-      if (guideItem.command === "ADELANTE") {
+      if (left) {
         return {
           tone: "guide",
           matched: false,
-          title: `⬆️ Sube un poco más tu mano IZQUIERDA`,
-          hint: `Llevas altura ${d.verticalOffset ?? 0} (necesitas ≥ +${vertNeed}). Sube la palma por encima del círculo morado con dedos derechitos.`,
-        };
-      }
-      if (guideItem.command === "ATRAS") {
-        return {
-          tone: "guide",
-          matched: false,
-          title: `⬇️ Baja un poco más tu mano IZQUIERDA`,
-          hint: `Llevas altura ${d.verticalOffset ?? 0} (necesitas ≤ -${vertNeed}). Baja la palma por debajo del círculo o apunta los dedos hacia abajo.`,
-        };
-      }
-      if (guideItem.command === "GIRAR_IZQUIERDA") {
-        return {
-          tone: "guide",
-          matched: false,
-          title: `↖️ Inclina más a la IZQUIERDA`,
-          hint: `Inclinación actual ${d.deltaAngleDeg ?? 0}° (llega a ≤ -${tiltNeed}°). Gira tu palma como volante hacia la izquierda.`,
-        };
-      }
-      if (guideItem.command === "GIRAR_DERECHA") {
-        return {
-          tone: "guide",
-          matched: false,
-          title: `↗️ Inclina más a la DERECHA`,
-          hint: `Inclinación actual ${d.deltaAngleDeg ?? 0}° (llega a ≥ +${tiltNeed}°). Gira tu palma como volante hacia la derecha.`,
+          title: `🎯 ${guideItem.cue} ${guideItem.emoji}`,
+          hint: `Ahora se detectan ${left.metrics.fourFingerExtendedCount} dedos largos en tu mano IZQUIERDA (${left.gestureLabel}).`,
         };
       }
     }
@@ -967,16 +889,16 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
         return {
           tone: "warn",
           matched: false,
-          title: `🔄 Cambia a tu mano DERECHA (${guideItem.id} · ${guideItem.shortName})`,
-          hint: "Ahora muestras la mano IZQUIERDA. Baja la izquierda y usa tu mano DERECHA.",
+          title: `🔄 Usa tu mano DERECHA (${guideItem.id} · ${guideItem.shortName})`,
+          hint: `Brazo, cabina y funciones (05–12) van con mano DERECHA. ${guideItem.cue}.`,
         };
       }
       if (left && right) {
         return {
           tone: "warn",
           matched: false,
-          title: "☝️ Usa solo tu mano DERECHA",
-          hint: "Baja tu mano izquierda para evitar conflicto y deja solo la DERECHA.",
+          title: "☝️ Muestra solo tu mano DERECHA",
+          hint: "Baja la mano izquierda para evitar conflicto.",
         };
       }
       if (right) {
@@ -985,8 +907,8 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
           return {
             tone: "guide",
             matched: false,
-            title: "👌 Junta más pulgar e índice (seña OK)",
-            hint: `Pinza actual ${m.pinchRatio} (llega a ≤ ${thresholds?.pinchEnterRatio ?? 0.38}) y mantén estirados dedo medio, anular y meñique.`,
+            title: "👌 Junta pulgar e índice (seña OK)",
+            hint: "Mantén estirados los otros 3 dedos (medio, anular y meñique).",
           };
         }
         if (guideItem.command === "ACTIVAR_SONIDO" || guideItem.command === "DESACTIVAR_SONIDO") {
@@ -995,14 +917,14 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
             tone: "guide",
             matched: false,
             title: `Cierra los 4 dedos y apunta el pulgar hacia ${dirTxt}`,
-            hint: `Tienes ${m.fourFingerExtendedCount} dedos largos abiertos; ciérralos en puño dejando solo el pulgar hacia ${dirTxt}.`,
+            hint: `Tienes ${m.fourFingerExtendedCount} dedos largos abiertos; ciérralos dejando solo el pulgar ${dirTxt}.`,
           };
         }
         return {
           tone: "guide",
           matched: false,
-          title: `🎯 Ajusta tus dedos para ${guideItem.id} · ${guideItem.shortName} ${guideItem.emoji}`,
-          hint: `${guideItem.cue}. Ahora se detectan ${m.totalExtendedCount} dedos extendidos (${right.gestureLabel}).`,
+          title: `🎯 ${guideItem.cue} ${guideItem.emoji}`,
+          hint: `Ahora se detectan ${m.fourFingerExtendedCount} dedos largos (${right.gestureLabel}).`,
         };
       }
     }
@@ -1015,14 +937,14 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
     };
   }
 
-  // Modo Libre (sin objetivo seleccionado): muestra claramente qué ve la cámara
+  // Modo Libre
   if (prog?.active && prog.command) {
     const item = GESTURE_COACH_GUIDE.find((g) => g.command === prog.command);
     return {
       tone: prog.isStop ? "warn" : "confirming",
       matched: true,
       title: `${item?.emoji || "✨"} Confirmando ${item ? `${item.id} · ${item.shortName}` : prog.command} (${prog.percent}%)`,
-      hint: `¡Bien hecho! Mantén quieta la mano (${prog.elapsedMs}/${prog.thresholdMs} ms)...`,
+      hint: `Sostén la seña (${prog.elapsedMs}/${prog.thresholdMs} ms)...`,
     };
   }
 
@@ -1031,31 +953,25 @@ export function getCoachFeedback(evalResult, targetCommand = null, thresholds = 
     return {
       tone: "success",
       matched: true,
-      title: `✅ Detectado: ${item ? `${item.id} · ${item.shortName} ${item.emoji}` : evalResult.command}`,
+      title: `🚗 ${latched === evalResult.command ? "MOVIENDO" : "Detectado"}: ${item ? `${item.id} · ${item.shortName} ${item.emoji}` : evalResult.command}`,
       hint:
         latched === evalResult.command
-          ? "Postura correcta y ya retenida (no envía duplicados). Puedes bajar la mano."
+          ? isHoldMode
+            ? "Mantén la seña en tu mano para seguir moviendo el carrito; bájala o haz puño para detener."
+            : "Comando retenido activo. Haz puño o pulsa DETENER para parar."
           : "Postura reconocida correctamente.",
-    };
-  }
-
-  if (evalResult?.status === "NEUTRAL" && (evalResult.hands?.LEFT || evalResult.hands?.RIGHT)) {
-    return {
-      tone: "neutral",
-      matched: false,
-      title: "🟣 Mano en zona neutra (sin comando)",
-      hint: latched && latched !== "DETENER"
-        ? `Movimiento "${latched}" sigue retenido. Sube/inclina tu mano izq., cambia dedos con la der. o haz puño para parar.`
-        : "Toca cualquier tarjeta de la guía para practicar un movimiento paso a paso, o pulsa Calibrar (C).",
     };
   }
 
   return {
     tone: "neutral",
     matched: false,
-    title: "✨ Guía Interactiva lista · Toca cualquier movimiento para practicarlo",
-    hint: latched && latched !== "DETENER"
-      ? `Estado retenido activo: ${latched}. Haz puño (150 ms) o pulsa DETENER para parar.`
-      : "Muestra una sola mano frente a la cámara. Los movimientos rápidos o lejanos se ignoran automáticamente.",
+    title: "✨ Izquierda (1–4 dedos) conduce · Derecha (1–5 / OK / 👍👎) brazo y funciones",
+    hint:
+      latched && latched !== "DETENER"
+        ? isHoldMode
+          ? `Soltando gesto (${latched}) -> deteniendo carrito...`
+          : `Estado retenido: ${latched}. Haz puño o pulsa DETENER para parar.`
+        : "El carrito se mueve mientras mantengas el gesto en tu mano y se detiene al bajarla.",
   };
 }

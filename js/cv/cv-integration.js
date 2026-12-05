@@ -8,11 +8,11 @@
  * - Red existente de EXCAVADORA IOT (`dispatchFromCv`, `api`, `wsClient`, RBAC y `Monitoreo`).
  */
 
-import { GESTURE_DEFAULTS, SAFETY_DEFAULTS } from "./config.js";
-import { CameraManager } from "./camera.js";
-import { HandTracker } from "./hand-tracker.js";
-import { GestureEngine, GESTURE_COACH_GUIDE, getCoachFeedback } from "./gesture-engine.js";
-import { CommandController } from "./command-controller.js";
+import { GESTURE_DEFAULTS, SAFETY_DEFAULTS } from "./config.js?v=10.0";
+import { CameraManager } from "./camera.js?v=10.0";
+import { HandTracker } from "./hand-tracker.js?v=10.0";
+import { GestureEngine, GESTURE_COACH_GUIDE, getCoachFeedback } from "./gesture-engine.js?v=10.0";
+import { CommandController } from "./command-controller.js?v=10.0";
 
 function formatClock(date = new Date()) {
   const hh = String(date.getHours()).padStart(2, "0");
@@ -57,8 +57,8 @@ export class ExcavatorCvController {
       coachGrid: document.getElementById("cv-int-coach-grid"),
       rangeStable: document.getElementById("cv-int-range-stable"),
       valStable: document.getElementById("cv-int-val-stable"),
-      rangeTilt: document.getElementById("cv-int-range-tilt"),
-      valTilt: document.getElementById("cv-int-val-tilt"),
+      rangeLoss: document.getElementById("cv-int-range-loss"),
+      valLoss: document.getElementById("cv-int-val-loss"),
       chkLatch: document.getElementById("cv-int-chk-latch"),
       chkStrictFilter: document.getElementById("cv-int-chk-strict"),
       logList: document.getElementById("cv-int-log-list"),
@@ -214,13 +214,10 @@ export class ExcavatorCvController {
       this.controller.setTimings({ stableConfirmMs: val });
     });
 
-    this.el.rangeTilt?.addEventListener("input", (e) => {
+    this.el.rangeLoss?.addEventListener("input", (e) => {
       const val = Number(e.target.value);
-      if (this.el.valTilt) this.el.valTilt.textContent = `±${val}°`;
-      this.gestureEngine.updateThresholds({
-        tiltEnterDeg: val,
-        tiltExitDeg: Math.max(10, val - 8),
-      });
+      if (this.el.valLoss) this.el.valLoss.textContent = `${val} ms`;
+      this.controller.setTimings({ lossTimeoutMs: val });
     });
 
     this.el.chkLatch?.addEventListener("change", (e) => {
@@ -410,21 +407,23 @@ export class ExcavatorCvController {
 
     if (this.el.lblLatchStatus) {
       if (latched && latched !== "DETENER") {
-        this.el.lblLatchStatus.textContent = `COMANDO ACTIVO (RETENIDO): ${latched}`;
+        this.el.lblLatchStatus.textContent = snap.latchMode
+          ? `COMANDO ACTIVO (RETENIDO): ${latched}`
+          : `🚗 MOVIENDO MIENTRAS SOSTIENES: ${latched}`;
       } else if (latched === "DETENER") {
-        this.el.lblLatchStatus.textContent = "COMANDO ACTIVO (RETENIDO): DETENER (Paro seguro)";
+        this.el.lblLatchStatus.textContent = "DETENIDO (Bajar mano o puño = STOP seguro)";
       } else {
-        this.el.lblLatchStatus.textContent = `SIN COMANDO ACTIVO · Sostén un gesto ${snap.stableConfirmMs} ms`;
+        this.el.lblLatchStatus.textContent = `EN ESPERA · Sostén una seña ${snap.stableConfirmMs} ms para mover`;
       }
     }
 
     if (this.el.lblConfirmStatus) {
       if (prog.active && prog.command) {
         this.el.lblConfirmStatus.textContent = prog.isStop
-          ? `Confirmando STOP... (${prog.percent}%)`
+          ? `Frenando... (${prog.percent}%)`
           : `Confirmando ${prog.command}... (${prog.percent}%)`;
       } else if (latched && latched !== "DETENER") {
-        this.el.lblConfirmStatus.textContent = `Retenido: ${latched}`;
+        this.el.lblConfirmStatus.textContent = snap.latchMode ? `Retenido: ${latched}` : `Moviendo: ${latched}`;
       } else if (latched === "DETENER") {
         this.el.lblConfirmStatus.textContent = "Detenido";
       } else {

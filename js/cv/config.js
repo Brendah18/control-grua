@@ -106,12 +106,12 @@ export const KNOWN_WS_EVENTS = Object.freeze([
 export const SAFETY_DEFAULTS = Object.freeze({
   ORIGIN_TAG: "CV-LAB",
   ORIGIN_STOP_TAG: "PRIORIDAD-DETENER",
-  STABLE_CONFIRM_MS: 450,
+  STABLE_CONFIRM_MS: 500,
   STOP_CONFIRM_MS: 150,
-  LATCH_MODE_DEFAULT: true,
-  MAX_PALM_VELOCITY_PER_SEC: 0.75,
-  TRACKING_LOSS_STOP_MS: 200,
-  DISCRETE_COOLDOWN_MS: 900,
+  LATCH_MODE_DEFAULT: false,
+  MAX_PALM_VELOCITY_PER_SEC: 0.65,
+  TRACKING_LOSS_STOP_MS: 650,
+  DISCRETE_COOLDOWN_MS: 1200,
   FETCH_TIMEOUT_MS: 8000,
   HEALTH_POLL_INTERVAL_MS: 12000,
   WS_INITIAL_RECONNECT_MS: 1500,
@@ -124,22 +124,20 @@ export const SAFETY_DEFAULTS = Object.freeze({
 export const GESTURE_DEFAULTS = Object.freeze({
   mirroredInput: true,
   // Filtro anti-movimientos ajenos: ignora manos muy lejanas o cortadas en el borde
-  minPalmSize: 0.105,
-  edgeMargin: 0.045,
-  // Umbrales angulares más firmes (grados) respecto al ángulo calibrado de la palma izquierda (0 -> 9)
+  minPalmSize: 0.115,
+  edgeMargin: 0.05,
+  // Umbrales angulares (compatibilidad con motor puro)
   tiltEnterDeg: 25,
   tiltExitDeg: 17,
-  // Zona muerta vertical más amplia (coordenadas normalizadas 0..1) respecto al centro calibrado (landmark 9)
   verticalEnterNorm: 0.12,
   verticalExitNorm: 0.075,
-  // Escala relativa de palma para empuje frontal (evita falsos disparos al inclinarse levemente)
   forwardScaleEnter: 1.42,
   // Umbral normalizado pulgar (4) <-> índice (8) dividido entre tamaño de palma dist(0, 9)
   pinchEnterRatio: 0.38,
   pinchExitRatio: 0.48,
   // Ángulos articulares (grados) en PIP/DIP para decidir extensión vs flexión de dedos
   fingerExtendedAngleDeg: 148,
-  fingerCurledAngleDeg: 125,
+  fingerCurledAngleDeg: 128,
   thumbExtendedAngleDeg: 145,
 });
 
