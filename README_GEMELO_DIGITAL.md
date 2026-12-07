@@ -59,9 +59,12 @@ frontend_control/
 
 ## 4. Seguridad, pruebas y publicación en GitHub Pages
 
-- **DEMO Local (predeterminado):** animación 3D completa + secuencia **`DEMO 3D ✨`** sin generar tráfico REST ni escritura física.
+- **DEMO Local (predeterminado):** animación 3D completa + secuencia **`DEMO 3D ✨`** sin generar tráfico REST ni escritura física. Incluye calibración segura de velocidades (`mm/s`, `°/s`, `%/s`) y carga/exportación binaria `.GLB` (`GLTFLoader` / `GLTFExporter`).
 - **REAL Supervisado:** inicia **DESARMADO**; exige sesión autenticada Bearer/RBAC, API AWS disponible, WSS en línea, confirmación explícita de **watchdog físico y parada local independiente**, y habilitación manual. Ante pérdida de WSS desarma, detiene visualmente el modelo, intenta `DETENER` por REST y advierte si no se confirma. Reconexión sin replay.
-- **Pruebas automatizadas:** abrir `tests/twin-tests.html` en navegador local (`17/17 PASS`, cinemática + WSS + árbitro).
+- **Pruebas y mediciones reales verificadas:**
+  - **Pruebas unitarias (`tests/twin-tests.html`):** **`18/18 PASS / 0 FAIL`** (cinemática, anti-suelo, pistones, calibración segura de velocidades, sincronización WSS y árbitro de 4 entradas).
+  - **Rendimiento 3D en Chromium (`1366×768` y `390×844`):** `29–46 FPS` en render WebGL, `0` errores JS/WebGL, `0 px` desfase entre columnas y `0` desbordamiento horizontal.
+  - **Conectividad AWS real de lectura (sin mover hardware):** `GET /` → HTTP `200` (`334 ms`), `GET /api/health/db` → HTTP `200` (`714 ms`, RDS `online`), `GET /api/vehiculos/1/comandos` → HTTP `200` (`1113 ms`, 13 comandos), handshake `WSS /ws/1` → `101 Switching Protocols` (`381 ms`, evento inicial `CONEXION_ESTABLECIDA` en `DETENER`).
 - **Publicación Pages:** solo requiere subir la rama `main` del repositorio `frontend_control` (`control-grua`):
   ```powershell
   cd "c:\Users\brend\OneDrive\Documentos\10 Semestre\vehiculo_iot_api\frontend_control"

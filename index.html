@@ -2703,7 +2703,9 @@
                   <button id="twin-btn-sparkles" type="button" class="twin-cam-btn active" title="Activar o desactivar destellos pastel">✨ Destellos</button>
                   <button id="twin-btn-pivots" type="button" class="twin-cam-btn" title="Mostrar ejes de pivotes reales">Pivotes</button>
                   <button id="twin-btn-reset" type="button" class="twin-cam-btn" title="Restablecer pose y cámara">Reset</button>
-                  <button id="twin-btn-glb" type="button" class="twin-cam-btn" title="Descargar réplica 3D en formato .GLB">.GLB</button>
+                  <button id="twin-btn-glb" type="button" class="twin-cam-btn" title="Exportar réplica 3D en formato .GLB">↓ .GLB</button>
+                  <button id="twin-btn-load-glb" type="button" class="twin-cam-btn" title="Cargar modelo externo .GLB/.GLTF con GLTFLoader">↑ .GLB</button>
+                  <input id="twin-glb-file" type="file" accept=".glb,.gltf" class="d-none" />
                   <button id="twin-btn-fullscreen" type="button" class="twin-cam-btn" title="Pantalla completa"><i class="bi bi-arrows-fullscreen"></i></button>
                 </div>
               </div>
@@ -2847,6 +2849,20 @@
                   <div class="col-4">
                     <label for="twin-sl-bucket" class="d-flex justify-content-between fw-bold mb-0"><span>Cucharón</span><span id="twin-val-bucket">-10°</span></label>
                     <input id="twin-sl-bucket" type="range" class="form-range" min="-50" max="48" value="-10" />
+                  </div>
+                </div>
+                <div class="row g-1 mb-1 pt-1 border-top">
+                  <div class="col-4">
+                    <label for="twin-sl-spd-track" class="d-flex justify-content-between fw-bold mb-0"><span>Vel. Oruga</span><span id="twin-val-spd-track" class="text-pink">68 mm/s</span></label>
+                    <input id="twin-sl-spd-track" type="range" class="form-range" min="20" max="140" step="2" value="68" />
+                  </div>
+                  <div class="col-4">
+                    <label for="twin-sl-spd-cab" class="d-flex justify-content-between fw-bold mb-0"><span>Vel. Cab</span><span id="twin-val-spd-cab" class="text-purple">72°/s</span></label>
+                    <input id="twin-sl-spd-cab" type="range" class="form-range" min="25" max="150" step="5" value="72" />
+                  </div>
+                  <div class="col-4">
+                    <label for="twin-sl-spd-arm" class="d-flex justify-content-between fw-bold mb-0"><span>Vel. Brazo</span><span id="twin-val-spd-arm" class="text-primary">34 %/s</span></label>
+                    <input id="twin-sl-spd-arm" type="range" class="form-range" min="15" max="75" step="1" value="34" />
                   </div>
                 </div>
                 <div style="max-height: 110px; overflow-y: auto;">

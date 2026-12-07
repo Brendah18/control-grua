@@ -115,6 +115,8 @@ export class ExcavatorTwinController {
       btnSparkles: document.getElementById("twin-btn-sparkles"),
       btnFullscreen: document.getElementById("twin-btn-fullscreen"),
       btnExportGlb: document.getElementById("twin-btn-glb"),
+      btnLoadGlb: document.getElementById("twin-btn-load-glb"),
+      inputGlbFile: document.getElementById("twin-glb-file"),
       btnResetPose: document.getElementById("twin-btn-reset"),
 
       // Modo DEMO / REAL + Seguridad + Árbitro 4 entradas
@@ -148,6 +150,12 @@ export class ExcavatorTwinController {
       slBoom: document.getElementById("twin-sl-boom"),
       slStick: document.getElementById("twin-sl-stick"),
       slBucket: document.getElementById("twin-sl-bucket"),
+      slSpdTrack: document.getElementById("twin-sl-spd-track"),
+      slSpdCab: document.getElementById("twin-sl-spd-cab"),
+      slSpdArm: document.getElementById("twin-sl-spd-arm"),
+      lblSpdTrack: document.getElementById("twin-val-spd-track"),
+      lblSpdCab: document.getElementById("twin-val-spd-cab"),
+      lblSpdArm: document.getElementById("twin-val-spd-arm"),
       lblCycle: document.getElementById("twin-val-cycle"),
       lblPlat: document.getElementById("twin-val-plat"),
       lblBoom: document.getElementById("twin-val-boom"),
@@ -362,14 +370,50 @@ export class ExcavatorTwinController {
       }
     });
 
+    this.el.btnLoadGlb?.addEventListener("click", () => {
+      if (this.el.inputGlbFile) {
+        this.el.inputGlbFile.value = "";
+        this.el.inputGlbFile.click();
+      }
+    });
+
+    this.el.inputGlbFile?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const res = await this.viewer?.loadCustomGlb(file);
+        if (res) this.log(`GLB cargado vía GLTFLoader: ${res.name} (${(res.sizeBytes / 1024).toFixed(1)} KB). Pulsa Reset para volver al 970 articulado.`, "success");
+      } catch (err) {
+        this.log(err.message || "Error cargando archivo .GLB", "error");
+      }
+    });
+
     this.el.btnResetPose?.addEventListener("click", () => {
       this.stopLocalDemoSequence();
+      this.viewer?.clearCustomGlb();
       this.kinematics.reset();
       this.viewer?.applyPoseNow();
       this.viewer?.setCameraPreset("iso");
       this.viewer?.triggerCommandSparkles("LUZ_LED");
       this.syncSlidersFromPose();
       this.log("Pose y cámara restablecidas al origen 1:64.", "info");
+    });
+
+    // Calibración segura de velocidades con mediciones físicas
+    this.el.slSpdTrack?.addEventListener("input", () => {
+      const mmps = Number(this.el.slSpdTrack.value);
+      this.kinematics.setSpeedCalibration({ linearTrackMps: mmps / 1000 });
+      if (this.el.lblSpdTrack) this.el.lblSpdTrack.textContent = `${mmps} mm/s`;
+    });
+    this.el.slSpdCab?.addEventListener("input", () => {
+      const degps = Number(this.el.slSpdCab.value);
+      this.kinematics.setSpeedCalibration({ cabYawRadPs: (degps * Math.PI) / 180 });
+      if (this.el.lblSpdCab) this.el.lblSpdCab.textContent = `${degps}°/s`;
+    });
+    this.el.slSpdArm?.addEventListener("input", () => {
+      const pctps = Number(this.el.slSpdArm.value);
+      this.kinematics.setSpeedCalibration({ armCyclePerSec: pctps / 100 });
+      if (this.el.lblSpdArm) this.el.lblSpdArm.textContent = `${pctps} %/s`;
     });
 
     // Modos DEMO / REAL + Seguridad

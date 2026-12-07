@@ -188,7 +188,32 @@ export function computeArmForwardKinematics({
  */
 export class ExcavatorKinematics {
   constructor() {
+    this.speedConfig = {
+      linearTrackMps: KINEMATIC_SPEEDS.LINEAR_TRACK_MPS,
+      diffTurnRadPs: KINEMATIC_SPEEDS.DIFF_TURN_RADPS,
+      cabYawRadPs: KINEMATIC_SPEEDS.CAB_YAW_RADPS,
+      armCyclePerSec: KINEMATIC_SPEEDS.ARM_CYCLE_PER_SEC,
+    };
     this.reset();
+  }
+
+  /**
+   * Permite calibrar velocidades reales con mediciones seguras (acotadas para evitar inestabilidad).
+   */
+  setSpeedCalibration({ linearTrackMps, diffTurnRadPs, cabYawRadPs, armCyclePerSec } = {}) {
+    if (Number.isFinite(Number(linearTrackMps))) {
+      this.speedConfig.linearTrackMps = clamp(Number(linearTrackMps), 0.015, 0.16);
+    }
+    if (Number.isFinite(Number(diffTurnRadPs))) {
+      this.speedConfig.diffTurnRadPs = clamp(Number(diffTurnRadPs), 0.3, 2.5);
+    }
+    if (Number.isFinite(Number(cabYawRadPs))) {
+      this.speedConfig.cabYawRadPs = clamp(Number(cabYawRadPs), 0.3, 2.8);
+    }
+    if (Number.isFinite(Number(armCyclePerSec))) {
+      this.speedConfig.armCyclePerSec = clamp(Number(armCyclePerSec), 0.12, 0.85);
+    }
+    return { ...this.speedConfig };
   }
 
   reset() {
@@ -371,9 +396,9 @@ export class ExcavatorKinematics {
     // Velocidades lineales independientes de oruga izquierda y derecha (m/s)
     let vL = this.manualTrackVelL;
     let vR = this.manualTrackVelR;
-    const vLin = KINEMATIC_SPEEDS.LINEAR_TRACK_MPS * speedMult;
+    const vLin = this.speedConfig.linearTrackMps * speedMult;
     const trackSpan = DIMS_MM.TRACK_CENTER_SPACING * MM;
-    const vTurnTrack = (KINEMATIC_SPEEDS.DIFF_TURN_RADPS * speedMult * trackSpan) / 2;
+    const vTurnTrack = (this.speedConfig.diffTurnRadPs * speedMult * trackSpan) / 2;
 
     if (cmd === "ADELANTE") {
       vL = vLin;
@@ -413,16 +438,16 @@ export class ExcavatorKinematics {
 
     // Rotación 360° de cabina / plataforma giratoria (03/04)
     if (cmd === "GIRAR_IZQUIERDA") {
-      this.yawPlataforma = normalizeAngle(this.yawPlataforma + KINEMATIC_SPEEDS.CAB_YAW_RADPS * speedMult * dt);
+      this.yawPlataforma = normalizeAngle(this.yawPlataforma + this.speedConfig.cabYawRadPs * speedMult * dt);
     } else if (cmd === "GIRAR_DERECHA") {
-      this.yawPlataforma = normalizeAngle(this.yawPlataforma - KINEMATIC_SPEEDS.CAB_YAW_RADPS * speedMult * dt);
+      this.yawPlataforma = normalizeAngle(this.yawPlataforma - this.speedConfig.cabYawRadPs * speedMult * dt);
     }
 
     // Articulación coordinada realista del brazo (07/08)
     if (cmd === "SUBIR_BRAZO") {
-      this.setArmProgress(this.armProgress + KINEMATIC_SPEEDS.ARM_CYCLE_PER_SEC * speedMult * dt);
+      this.setArmProgress(this.armProgress + this.speedConfig.armCyclePerSec * speedMult * dt);
     } else if (cmd === "BAJAR_BRAZO") {
-      this.setArmProgress(this.armProgress - KINEMATIC_SPEEDS.ARM_CYCLE_PER_SEC * speedMult * dt);
+      this.setArmProgress(this.armProgress - this.speedConfig.armCyclePerSec * speedMult * dt);
     }
 
     return this.getPose();

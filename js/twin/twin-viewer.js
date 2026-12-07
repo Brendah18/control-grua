@@ -13,6 +13,7 @@
 
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/OrbitControls.js";
+import { GLTFLoader } from "three/addons/GLTFLoader.js";
 import { GLTFExporter } from "three/addons/GLTFExporter.js";
 import { buildExcavator970Model } from "./excavator-model-970.js";
 import { createMetricFloorTexture } from "./excavator-textures.js";
@@ -302,6 +303,7 @@ export class ExcavatorTwinViewer {
     this.renderer = null;
     this.controls = null;
     this.model = null;
+    this.customGlbRoot = null;
     this.sparkles = null;
     this.floorMesh = null;
     this.floorTexture = null;
@@ -572,6 +574,65 @@ export class ExcavatorTwinViewer {
     if (!this.renderer || !this.scene || !this.camera) return "";
     this.renderer.render(this.scene, this.camera);
     return this.renderer.domElement.toDataURL("image/png");
+  }
+
+  /**
+   * Carga un archivo `.glb`/`.gltf` externo usando GLTFLoader y lo alinea a escala 1:64 sobre Y=0.
+   */
+  loadCustomGlb(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) {
+        reject(new Error("Selecciona un archivo .glb o .gltf válido."));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("No se pudo leer el archivo .glb."));
+      reader.onload = () => {
+        const loader = new GLTFLoader();
+        loader.parse(
+          reader.result,
+          "",
+          (gltf) => {
+            this.clearCustomGlb();
+            const group = gltf.scene;
+            const box = new THREE.Box3().setFromObject(group);
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z, 1e-4);
+            // Normalizar a escala 1:64 (~150 mm) solo si el GLB externo viene en otra escala
+            if (maxDim > 0.35 || maxDim < 0.04) {
+              const scale = 0.148 / maxDim;
+              group.scale.setScalar(scale);
+            }
+            const box2 = new THREE.Box3().setFromObject(group);
+            group.position.y -= box2.min.y;
+            group.traverse((obj) => {
+              if (obj.isMesh) {
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+            this.customGlbRoot = group;
+            if (this.model?.root) this.model.root.visible = false;
+            this.scene.add(group);
+            this.renderer?.render(this.scene, this.camera);
+            resolve({ name: file.name, sizeBytes: file.size });
+          },
+          (err) => reject(new Error(`Error parseando glTF/GLB: ${err?.message || err}`))
+        );
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  clearCustomGlb() {
+    if (this.customGlbRoot) {
+      this.scene?.remove(this.customGlbRoot);
+      this.customGlbRoot = null;
+    }
+    if (this.model?.root) {
+      this.model.root.visible = true;
+      this.applyPoseNow();
+    }
   }
 
   exportGlb(filename = "excavadora_970_truck_1_64.glb") {

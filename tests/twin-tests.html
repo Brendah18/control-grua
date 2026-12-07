@@ -243,6 +243,16 @@
       assert(realSent.includes("DETENER"), "Debió solicitar STOP por REST al seguir API disponible");
     });
 
+    await test("18. Calibración segura de velocidades acota extremos y ajusta desplazamiento real", () => {
+      const kin = new ExcavatorKinematics();
+      const cfg = kin.setSpeedCalibration({ linearTrackMps: 99, cabYawRadPs: 0.01, armCyclePerSec: 5.0 });
+      assert(cfg.linearTrackMps <= 0.16 && cfg.cabYawRadPs >= 0.3 && cfg.armCyclePerSec <= 0.85, "Límites de calibración violados");
+      kin.setSpeedCalibration({ linearTrackMps: 0.12 });
+      kin.applyCommand("ADELANTE", { durationMs: 1000 });
+      for (let i = 0; i < 20; i += 1) kin.step(0.05);
+      assert(kin.getPose().x > 0.10, `Velocidad calibrada no aplicada: x=${kin.getPose().x}`);
+    });
+
     summaryEl.textContent = `TOTAL: ${passed} PASS / ${failed} FAIL (${passed + failed} pruebas)`;
     summaryEl.className = failed === 0 ? "pass" : "fail";
     window.__twinTestResult = { passed, failed, total: passed + failed };
