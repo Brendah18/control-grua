@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pruebas Unitarias · Gemelo Digital 5.4 (Cinemática, WSS y Árbitro)</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "../js/vendor/three/three.module.min.js",
+        "three/addons/": "../js/vendor/three/addons/"
+      }
+    }
+  </script>
+  <style>
+    body { font-family: ui-monospace, Consolas, monospace; background: #1a0b2e; color: #f5d0fe; padding: 18px; }
+    h1 { font-size: 1.08rem; color: #f472b6; }
+    .pass { color: #6ee7b7; }
+    .fail { color: #fda4af; font-weight: bold; }
+    #summary { margin-top: 12px; padding: 10px; border-radius: 8px; background: #2d144a; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Pruebas Unitarias Completas (Fase 1 + Fase 2) — Gemelo Digital 970 TRUCK (1:64)</h1>
+  <div id="results"></div>
+  <div id="summary">Ejecutando...</div>
+
+  <script type="module">
+    import { ExcavatorKinematics } from "../js/twin/excavator-kinematics.js";
+    import { buildExcavator970Model } from "../js/twin/excavator-model-970.js";
+    import { TwinWsSync } from "../js/twin/twin-ws-sync.js";
+    import { TwinArbiter } from "../js/twin/twin-arbiter.js";
+    import { JOINT_LIMITS, NODE_NAMES } from "../js/twin/twin-specs.js";
+
+    const resultsEl = document.getElementById("results");
+    const summaryEl = document.getElementById("summary");
+    let passed = 0;
+    let failed = 0;
+
+    function assert(cond, msg) {
+      if (!cond) throw new Error(msg);
+    }
+
+    async function test(name, fn) {
+      const div = document.createElement("div");
+      try {
+        await fn();
+        passed += 1;
+        div.className = "pass";
+        div.textContent = `PASS · ${name}`;
+      } catch (err) {
+        failed += 1;
+        div.className = "fail";
+        div.textContent = `FAIL · ${name} -> ${err.message}`;
+      }
+      resultsEl.appendChild(div);
+    }
+
+    await test("1. Pose inicial neutra arriba del suelo (Y >= 1 mm) y sin NaN", () => {
+      const kin = new ExcavatorKinematics();
+      const pose = kin.getPose();
+      assert(pose.activeCommand === "DETENER", "Debe iniciar en DETENER");
+      assert(pose.ledOn === true, "LED debe iniciar encendido");
+      assert(pose.fk.clearances.aboveGround, `Cucharón bajo suelo: ${pose.fk.clearances.minBucketYM}`);
+      assert(pose.fk.pistons.boomLengthM > 0.015, "Longitud pistón boom inválida");
+      assert(pose.fk.pistons.stickLengthM > 0.025, "Longitud pistón stick inválida");
+    });
+
+    await test("2. Todo el ciclo coordinado 07/08 (0%..100%) mantiene cucharón sobre suelo", () => {
+      const kin = new ExcavatorKinematics();
+      for (let i = 0; i <= 40; i += 1) {
+        const pose = kin.setArmProgress(i / 40);
+        assert(pose.fk.clearances.minBucketYM >= 0.0005, `Interpenetración en t=${i / 40}`);
+      }
+    });
+
+    await test("3. Guardia anti-interpenetración evita hundir cucharón bajo Y=0", () => {
+      const kin = new ExcavatorKinematics();
+      const pose = kin.setJointAngles({
+        boomPitch: JOINT_LIMITS.boomPitch.min,
+        stickPitch: JOINT_LIMITS.stickPitch.min,
+        bucketPitch: JOINT_LIMITS.bucketPitch.min,
+      });
+      assert(pose.fk.clearances.minBucketYM >= 0.0005, `Penetró suelo: ${pose.fk.clearances.minBucketYM}`);
+    });
+
+    await test("4. 01 ADELANTE y 02 ATRAS trasladan chasis en +X / -X y mueven orugas", () => {
+      const kin = new ExcavatorKinematics();
+      kin.applyCommand("ADELANTE", { durationMs: 1000 });
+      for (let i = 0; i < 20; i += 1) kin.step(0.05);
+      assert(kin.getPose().x > 0.05, "Debió avanzar en +X");
+      assert(kin.getPose().activeCommand === "DETENER", "Debió parar al vencer duración");
+      kin.applyCommand("ATRAS", { durationMs: 1000 });
+      for (let i = 0; i < 20; i += 1) kin.step(0.05);
+      assert(Math.abs(kin.getPose().x) < 0.005, "Debió regresar cerca del origen");
+    });
+
+    await test("5. 03/04 GIRAR_IZQUIERDA/DERECHA rotan plataforma 360° sin mover chasis", () => {
+      const kin = new ExcavatorKinematics();
+      kin.applyCommand("GIRAR_IZQUIERDA", { durationMs: 1000 });
+      for (let i = 0; i < 20; i += 1) kin.step(0.05);
+      assert(kin.getPose().yawPlataforma > 1.0 && Math.abs(kin.getPose().yawChasis) < 1e-6, "Giro cabina inválido");
+    });
+
+    await test("6. 05/06 MOVER_IZQUIERDA/DERECHA aplican giro diferencial de orugas", () => {
+      const kin = new ExcavatorKinematics();
+      kin.applyCommand("MOVER_IZQUIERDA", { durationMs: 1000 });
+      for (let i = 0; i < 20; i += 1) kin.step(0.05);
+      assert(kin.getPose().yawChasis > 0.9 && Math.abs(kin.getPose().yawPlataforma) < 1e-6, "Giro diferencial inválido");
+    });
+
+    await test("7. 07 SUBIR_BRAZO / 08 BAJAR_BRAZO articulan brazo y respetan topes", () => {
+      const kin = new ExcavatorKinematics();
+      const y0 = kin.getPose().fk.clearances.minBucketYM;
+      kin.applyCommand("SUBIR_BRAZO", { durationMs: 1200 });
+      for (let i = 0; i < 24; i += 1) kin.step(0.05);
+      assert(kin.getPose().fk.clearances.minBucketYM > y0 + 0.015, "Cucharón no se elevó");
+      kin.applyCommand("BAJAR_BRAZO", { durationMs: 3500 });
+      for (let i = 0; i < 70; i += 1) kin.step(0.05);
+      assert(kin.getPose().armProgress === 0 && kin.getPose().fk.clearances.aboveGround, "Tope inferior inválido");
+    });
+
+    await test("8. 09 LUZ_LED, 12 CONTROL_REMOTO y 13 DETENER prioritario", () => {
+      const kin = new ExcavatorKinematics();
+      kin.applyCommand("LUZ_LED", { origen: "WEB-LUZ-OFF" });
+      assert(kin.getPose().ledOn === false, "LUZ-OFF falló");
+      kin.applyCommand("LUZ_LED", { origen: "WEB-LUZ-ON" });
+      assert(kin.getPose().ledOn === true, "LUZ-ON falló");
+      kin.applyCommand("CONTROL_REMOTO");
+      assert(kin.getPose().highSpeed === true, "Velocidad alta falló");
+      kin.applyCommand("ADELANTE", { durationMs: 4000 });
+      kin.emergencyStop();
+      assert(kin.getPose().activeCommand === "DETENER" && kin.getPose().remainingMs === 0, "STOP falló");
+    });
+
+    await test("9. Delta acotado (dt=10 s -> 0.05 s) y arena ±0.42 m", () => {
+      const kin = new ExcavatorKinematics();
+      kin.applyCommand("ADELANTE", { durationMs: 5000 });
+      kin.step(10.0);
+      assert(kin.getPose().x < 0.01, "Delta no acotado");
+    });
+
+    await test("10. Jerarquía 3D de 970 TRUCK contiene todos los nodos estables", () => {
+      const model = buildExcavator970Model();
+      model.applyPose(new ExcavatorKinematics().getPose());
+      for (const n of Object.values(NODE_NAMES)) {
+        assert(Boolean(model.root.getObjectByName(n)), `Falta nodo ${n}`);
+      }
+      model.dispose();
+    });
+
+    // ======================== FASE 2: WSS SYNC ========================
+    await test("11. WSS Sync filtra estrictamente por id_vehiculo=1 y descarta PING/otros", () => {
+      let count = 0;
+      const sync = new TwinWsSync({ vehicleId: 1, onValidCommandEvent: () => { count += 1; } });
+      assert(!sync.ingestWsMessage({ evento: "PING", id_vehiculo: 1 }).accepted, "PING debe ignorarse");
+      assert(!sync.ingestWsMessage({ evento: "MOVIMIENTO_INDIVIDUAL", id_vehiculo: 2, comando: "ADELANTE" }).accepted, "Otro vehículo debe ignorarse");
+      assert(sync.ingestWsMessage({ evento: "MOVIMIENTO_INDIVIDUAL", id_vehiculo: 1, id_comando: 1, comando: "ADELANTE" }).accepted, "Vehículo #1 debe aceptarse");
+      assert(count === 1, "Debe emitir exactamente 1 evento válido");
+    });
+
+    await test("12. WSS Sync descarta duplicados en ventana corta y eventos obsoletos por secuencia/timestamp", () => {
+      let t = 1000;
+      const sync = new TwinWsSync({ vehicleId: 1, dedupWindowMs: 300, nowFn: () => t });
+      const ev1 = { evento: "MOVIMIENTO_INDIVIDUAL", id_vehiculo: 1, id_comando: 7, comando: "SUBIR_BRAZO", secuencia: 10, timestamp: 5000 };
+      assert(sync.ingestWsMessage(ev1).accepted, "Primer evento válido");
+      t = 1100;
+      assert(!sync.ingestWsMessage(ev1).accepted, "Duplicado inmediato debe descartarse");
+      t = 2000;
+      assert(!sync.ingestWsMessage({ ...ev1, secuencia: 9 }).accepted, "Secuencia obsoleta debe descartarse");
+      assert(!sync.ingestWsMessage({ evento: "MOVIMIENTO_INDIVIDUAL", id_vehiculo: 1, id_comando: 8, comando: "BAJAR_BRAZO", secuencia: 11, timestamp: 4000 }).accepted, "Timestamp obsoleto debe descartarse");
+    });
+
+    await test("13. WSS Sync etiqueta explícitamente 'Pose estimada (sin sensores)' y reconecta sin replay", () => {
+      const sync = new TwinWsSync({ vehicleId: 1 });
+      sync.setWsConnectionState(true);
+      sync.ingestWsMessage({ evento: "MOVIMIENTO_INDIVIDUAL", id_vehiculo: 1, comando: "ADELANTE" });
+      assert(sync.getSnapshot().telemetry.hasHardwareSensors === false, "Sin sensores físicos");
+      assert(sync.getSnapshot().telemetry.label.includes("Pose estimada"), "Debe etiquetar Pose estimada");
+      sync.setWsConnectionState(false);
+      sync.setWsConnectionState(true);
+      assert(sync.getSnapshot().wssBroadcast.detail.includes("sin reenvío"), "Reconexión sin replay");
+    });
+
+    // ======================== FASE 2: ARBITRO ========================
+    await test("14. Árbitro inicia en DEMO local y NO envía tráfico REST físico", async () => {
+      let realCalls = 0;
+      let localCmds = [];
+      const arb = new TwinArbiter({
+        onApplyLocal3D: (c) => localCmds.push(c.codigo),
+        onDispatchReal: async () => { realCalls += 1; return { ok: true, status: 200 }; },
+      });
+      assert(arb.getState().mode === "DEMO" && arb.getState().realArmed === false, "Inicio inseguro");
+      await arb.submitCommand({ source: "joystick", codigo: "ADELANTE", durationMs: 800 });
+      assert(realCalls === 0, "DEMO nunca debe escribir a AWS");
+      assert(localCmds.includes("ADELANTE"), "Debe animar 3D local");
+    });
+
+    await test("15. Cambiar entre las 4 entradas dispara STOP automático y exige confirmación en Voz IA", async () => {
+      const events = [];
+      const arb = new TwinArbiter({ onApplyLocal3D: (c) => events.push(c.codigo) });
+      await arb.selectInputSource("cv");
+      assert(events[events.length - 1] === "DETENER", "Cambiar entrada debe emitir STOP");
+      let blocked = false;
+      try {
+        await arb.submitCommand({ source: "voz", codigo: "SUBIR_BRAZO", confirmed: false });
+      } catch {
+        blocked = true;
+      }
+      assert(blocked, "Voz sin confirmación debe bloquearse");
+    });
+
+    await test("16. Modo REAL inicia DESARMADO y exige watchdog físico + WSS + API + sesión", async () => {
+      const arb = new TwinArbiter();
+      await arb.setMode("REAL");
+      assert(arb.getState().realArmed === false, "REAL debe iniciar DESARMADO");
+      let failedWithoutWatchdog = false;
+      try {
+        arb.updateConnectivity({ apiOnline: true, wsOnline: true, hasSession: true });
+        arb.setRealArmed(true);
+      } catch {
+        failedWithoutWatchdog = true;
+      }
+      assert(failedWithoutWatchdog, "Debe exigir confirmación de watchdog físico");
+      arb.setWatchdogConfirmed(true);
+      arb.setRealArmed(true);
+      assert(arb.getState().realArmed === true, "Debe armarse al cumplir todos los requisitos");
+    });
+
+    await test("17. Pérdida de WSS en modo REAL desarma, detiene visualmente y solicita STOP por REST", async () => {
+      const realSent = [];
+      const localSent = [];
+      const arb = new TwinArbiter({
+        onApplyLocal3D: (c) => localSent.push(c.codigo),
+        onDispatchReal: async (c) => { realSent.push(c.codigo); return { ok: true, status: 200 }; },
+      });
+      await arb.setMode("REAL");
+      arb.updateConnectivity({ apiOnline: true, wsOnline: true, hasSession: true });
+      arb.setWatchdogConfirmed(true);
+      arb.setRealArmed(true);
+      arb.updateConnectivity({ wsOnline: false });
+      assert(arb.getState().realArmed === false, "Debió desarmar al caer WSS");
+      assert(localSent[localSent.length - 1] === "DETENER", "Debió detener visualmente el 3D");
+      assert(realSent.includes("DETENER"), "Debió solicitar STOP por REST al seguir API disponible");
+    });
+
+    summaryEl.textContent = `TOTAL: ${passed} PASS / ${failed} FAIL (${passed + failed} pruebas)`;
+    summaryEl.className = failed === 0 ? "pass" : "fail";
+    window.__twinTestResult = { passed, failed, total: passed + failed };
+  </script>
+</body>
+</html>

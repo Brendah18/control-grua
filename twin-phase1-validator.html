@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fase 1 · Validación Modelo 3D &amp; Cinemática (Excavadora 970 TRUCK 1:64)</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./js/vendor/three/three.module.min.js",
+        "three/addons/": "./js/vendor/three/addons/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #fdf2f8 0%, #f5f3ff 52%, #eff6ff 100%);
+      color: #2e1065;
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 12px 16px 20px;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid rgba(236, 72, 153, 0.25);
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 24px rgba(147, 51, 234, 0.08);
+    }
+    .topbar h1 { margin: 0; font-size: 1.05rem; font-weight: 900; color: #581c87; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: #f3e8ff;
+      color: #6b21a8;
+      border: 1px solid #d8b4fe;
+    }
+    .pill.ok { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+    .pill.warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .grid-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1.5px solid rgba(168, 85, 247, 0.22);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 8px 24px rgba(88, 28, 135, 0.06);
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 0.88rem;
+      font-weight: 900;
+      color: #4c1d95;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #viewport {
+      width: 100%;
+      height: 410px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1.5px solid rgba(236, 72, 153, 0.28);
+      background: #faf5ff;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    button {
+      border: 1.5px solid rgba(168, 85, 247, 0.35);
+      background: #fff;
+      color: #4c1d95;
+      border-radius: 9px;
+      padding: 5px 10px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button:hover { background: #f5f3ff; }
+    button.active {
+      background: linear-gradient(135deg, #ec4899, #9333ea);
+      color: #fff;
+      border-color: transparent;
+    }
+    button.primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border-color: transparent;
+    }
+    .six-views-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .view-shot {
+      background: #faf5ff;
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      border-radius: 10px;
+      overflow: hidden;
+      text-align: center;
+    }
+    .view-shot img { width: 100%; height: 112px; object-fit: cover; display: block; }
+    .view-shot span {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #581c87;
+      padding: 3px 4px;
+      background: #fff;
+    }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 155px 1fr 62px;
+      gap: 8px;
+      align-items: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .slider-row input[type="range"] { width: 100%; accent-color: #ec4899; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.72rem;
+    }
+    th, td {
+      border-bottom: 1px solid rgba(168, 85, 247, 0.16);
+      padding: 5px 6px;
+      text-align: left;
+    }
+    th { background: #faf5ff; color: #581c87; font-weight: 900; }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: 0.7rem; }
+    @media (max-width: 960px) {
+      .grid-main { grid-template-columns: 1fr; }
+      #viewport { height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div>
+        <h1>Fase 1 · Validación Geométrica y Cinemática — Excavadora 970 TRUCK (1:64)</h1>
+      </div>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+        <span id="badge-fps" class="pill ok">FPS: --</span>
+        <span id="badge-ground" class="pill ok">Suelo: OK</span>
+        <span id="badge-pistons" class="pill">Pistones: OK</span>
+        <button id="btn-export-glb" class="primary" type="button">Exportar .GLB</button>
+      </div>
+    </header>
+
+    <div class="grid-main">
+      <!-- IZQUIERDA: Visor 3D + 6 Vistas -->
+      <section class="card">
+        <h2>
+          <span>Réplica PBR 1:64 · Inspección Interactiva</span>
+          <span id="lbl-active-view" class="pill">3/4 Referencia</span>
+        </h2>
+        <div id="viewport" aria-label="Visor 3D Fase 1"></div>
+
+        <div class="btn-row" id="camera-buttons">
+          <button type="button" data-cam="iso" class="active">3/4 Referencia</button>
+          <button type="button" data-cam="front">Frontal</button>
+          <button type="button" data-cam="back">Trasera</button>
+          <button type="button" data-cam="left">Lateral Izq.</button>
+          <button type="button" data-cam="right">Lateral Der.</button>
+          <button type="button" data-cam="top">Superior</button>
+          <button type="button" data-cam="bottom">Inferior</button>
+          <button type="button" id="btn-pivots">Mostrar Pivotes</button>
+          <button type="button" id="btn-capture-6">Capturar 6 Vistas</button>
+        </div>
+
+        <div id="six-views" class="six-views-grid" aria-label="Hoja de contacto de 6 vistas"></div>
+      </section>
+
+      <!-- DERECHA: Sliders de articulación + Comandos + Tabla de medidas -->
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <section class="card">
+          <h2>
+            <span>Validación de Articulaciones y Pivotes</span>
+            <button type="button" id="btn-reset-pose">Pose Inicial</button>
+          </h2>
+          <div class="slider-row">
+            <label for="sl-cycle">Ciclo Brazo (07/08)</label>
+            <input id="sl-cycle" type="range" min="0" max="100" value="52" />
+            <span id="val-cycle" class="mono">52 %</span>
+          </div>
+          <div class="slider-row">
+            <label for="sl-plat">Plataforma 360° (03/04)</label>
+            <input id="sl-plat" type="range" min="-180" max="180" value="0" />
+            <span id="val-plat" class="mono">0°</span>
+          </div>
+          <div class="slider-row">
+            <label for="sl-boom">Brazo Principal (Boom)</label>
+            <input id="sl-boom" type="range" min="-45" max="24" value="-6" />
+            <span id="val-boom" class="mono">-6°</span>
+          </div>
+          <div class="slider-row">
+            <label for="sl-stick">Brazo Secundario (Stick)</label>
+            <input id="sl-stick" type="range" min="-47" max="33" value="-19" />
+            <span id="val-stick" class="mono">-19°</span>
+          </div>
+          <div class="slider-row">
+            <label for="sl-bucket">Cucharón (5 dientes)</label>
+            <input id="sl-bucket" type="range" min="-54" max="41" value="-16" />
+            <span id="val-bucket" class="mono">-16°</span>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" data-cmd="ADELANTE">01 Adelante</button>
+            <button type="button" data-cmd="ATRAS">02 Atrás</button>
+            <button type="button" data-cmd="GIRAR_IZQUIERDA">03 Cabina Izq</button>
+            <button type="button" data-cmd="GIRAR_DERECHA">04 Cabina Der</button>
+            <button type="button" data-cmd="MOVER_IZQUIERDA">05 Orugas Izq</button>
+            <button type="button" data-cmd="MOVER_DERECHA">06 Orugas Der</button>
+            <button type="button" data-cmd="SUBIR_BRAZO">07 Subir Brazo</button>
+            <button type="button" data-cmd="BAJAR_BRAZO">08 Bajar Brazo</button>
+            <button type="button" data-cmd="LUZ_LED">09 LED Techo</button>
+            <button type="button" data-cmd="DETENER" style="border-color:#f43f5e; color:#be123c;">13 DETENER</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>
+            <span>Tabla de Medidas 1:64 y Desviaciones</span>
+            <span class="pill warn">Supuestos declarados</span>
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Componente</th>
+                <th>Modelo (mm)</th>
+                <th>Físico (mm)</th>
+                <th>Desviación</th>
+              </tr>
+            </thead>
+            <tbody id="dims-tbody"></tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { ExcavatorKinematics } from "./js/twin/excavator-kinematics.js";
+    import { ExcavatorTwinViewer, CAMERA_PRESETS } from "./js/twin/twin-viewer.js";
+    import { DIMENSIONAL_TABLE } from "./js/twin/twin-specs.js";
+
+    const kin = new ExcavatorKinematics();
+    const viewer = new ExcavatorTwinViewer({
+      container: document.getElementById("viewport"),
+      kinematics: kin,
+      onTelemetry: ({ fps, pose }) => {
+        document.getElementById("badge-fps").textContent = `FPS: ${fps}`;
+        const minYmm = (pose.fk.clearances.minBucketYM * 1000).toFixed(1);
+        const groundBadge = document.getElementById("badge-ground");
+        groundBadge.textContent = `Cucharón Y: ${minYmm} mm`;
+        groundBadge.className = pose.fk.clearances.aboveGround ? "pill ok" : "pill warn";
+        const pB = (pose.fk.pistons.boomLengthM * 1000).toFixed(1);
+        const pS = (pose.fk.pistons.stickLengthM * 1000).toFixed(1);
+        document.getElementById("badge-pistons").textContent = `Pistones: B ${pB} / S ${pS} mm`;
+      },
+    }).init();
+
+    // Poblar tabla dimensional con textContent seguro
+    const tbody = document.getElementById("dims-tbody");
+    for (const row of DIMENSIONAL_TABLE) {
+      const tr = document.createElement("tr");
+      const td1 = document.createElement("td"); td1.textContent = row.pieza;
+      const td2 = document.createElement("td"); td2.className = "mono"; td2.textContent = row.modeloMm.toFixed(1);
+      const td3 = document.createElement("td"); td3.className = "mono"; td3.textContent = row.fisicoMm === null ? "Pendiente regla" : row.fisicoMm.toFixed(1);
+      const td4 = document.createElement("td"); td4.className = "mono"; td4.textContent = row.fisicoMm === null ? "Por medir" : `${(row.modeloMm - row.fisicoMm).toFixed(1)} mm`;
+      tr.append(td1, td2, td3, td4);
+      tbody.appendChild(tr);
+    }
+
+    // Botones de cámara
+    const camBtns = document.querySelectorAll("[data-cam]");
+    camBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.cam;
+        viewer.setCameraPreset(key);
+        camBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        document.getElementById("lbl-active-view").textContent = CAMERA_PRESETS[key]?.label || key;
+      });
+    });
+
+    // Mostrar/ocultar pivotes
+    let pivotsOn = false;
+    const btnPivots = document.getElementById("btn-pivots");
+    btnPivots.addEventListener("click", () => {
+      pivotsOn = !pivotsOn;
+      viewer.setPivotHelpersVisible(pivotsOn);
+      btnPivots.classList.toggle("active", pivotsOn);
+      btnPivots.textContent = pivotsOn ? "Ocultar Pivotes" : "Mostrar Pivotes";
+    });
+
+    // Capturar hoja de contacto de las 6 vistas ortogonales automáticamente
+    function renderSixViewsContactSheet() {
+      const grid = document.getElementById("six-views");
+      grid.textContent = "";
+      const prev = viewer._activePreset;
+      const keys = ["front", "back", "left", "right", "top", "bottom"];
+      for (const k of keys) {
+        viewer.setCameraPreset(k);
+        const url = viewer.captureDataUrl();
+        const box = document.createElement("div");
+        box.className = "view-shot";
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = CAMERA_PRESETS[k].label;
+        const lbl = document.createElement("span");
+        lbl.textContent = CAMERA_PRESETS[k].label;
+        box.append(img, lbl);
+        grid.appendChild(box);
+      }
+      viewer.setCameraPreset(prev);
+    }
+    document.getElementById("btn-capture-6").addEventListener("click", renderSixViewsContactSheet);
+    window.setTimeout(renderSixViewsContactSheet, 350);
+
+    // Sliders de validación articular
+    const degToRad = (d) => (Number(d) * Math.PI) / 180;
+    const radToDeg = (r) => Math.round((r * 180) / Math.PI);
+
+    function syncSlidersFromPose() {
+      const p = kin.getPose();
+      document.getElementById("sl-cycle").value = String(Math.round(p.armProgress * 100));
+      document.getElementById("val-cycle").textContent = `${Math.round(p.armProgress * 100)} %`;
+      document.getElementById("sl-plat").value = String(radToDeg(p.yawPlataforma));
+      document.getElementById("val-plat").textContent = `${radToDeg(p.yawPlataforma)}°`;
+      document.getElementById("sl-boom").value = String(radToDeg(p.boomPitch));
+      document.getElementById("val-boom").textContent = `${radToDeg(p.boomPitch)}°`;
+      document.getElementById("sl-stick").value = String(radToDeg(p.stickPitch));
+      document.getElementById("val-stick").textContent = `${radToDeg(p.stickPitch)}°`;
+      document.getElementById("sl-bucket").value = String(radToDeg(p.bucketPitch));
+      document.getElementById("val-bucket").textContent = `${radToDeg(p.bucketPitch)}°`;
+    }
+
+    document.getElementById("sl-cycle").addEventListener("input", (e) => {
+      kin.setArmProgress(Number(e.target.value) / 100);
+      viewer.applyPoseNow();
+      syncSlidersFromPose();
+    });
+    document.getElementById("sl-plat").addEventListener("input", (e) => {
+      kin.setJointAngles({ yawPlataforma: degToRad(e.target.value) });
+      viewer.applyPoseNow();
+      syncSlidersFromPose();
+    });
+    document.getElementById("sl-boom").addEventListener("input", (e) => {
+      kin.setJointAngles({ boomPitch: degToRad(e.target.value) });
+      viewer.applyPoseNow();
+      syncSlidersFromPose();
+    });
+    document.getElementById("sl-stick").addEventListener("input", (e) => {
+      kin.setJointAngles({ stickPitch: degToRad(e.target.value) });
+      viewer.applyPoseNow();
+      syncSlidersFromPose();
+    });
+    document.getElementById("sl-bucket").addEventListener("input", (e) => {
+      kin.setJointAngles({ bucketPitch: degToRad(e.target.value) });
+      viewer.applyPoseNow();
+      syncSlidersFromPose();
+    });
+
+    document.getElementById("btn-reset-pose").addEventListener("click", () => {
+      kin.reset();
+      viewer.applyPoseNow();
+      viewer.setCameraPreset("iso");
+      syncSlidersFromPose();
+    });
+
+    document.querySelectorAll("[data-cmd]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        kin.applyCommand(btn.dataset.cmd, { durationMs: 1200 });
+        window.setTimeout(syncSlidersFromPose, 1250);
+      });
+    });
+
+    document.getElementById("btn-export-glb").addEventListener("click", async () => {
+      try {
+        const res = await viewer.exportGlb();
+        alert(`Modelo exportado: ${res.filename} (${(res.sizeBytes / 1024).toFixed(1)} KB)`);
+      } catch (err) {
+        alert(`Error exportando GLB: ${err.message}`);
+      }
+    });
+
+    syncSlidersFromPose();
+    window.__twinValidator = { kin, viewer, renderSixViewsContactSheet };
+  </script>
+</body>
+</html>

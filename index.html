@@ -9,6 +9,16 @@
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
+  <!-- Import Map local para Three.js r170 (Gemelo Digital 3D sin dependencia externa) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./js/vendor/three/three.module.min.js",
+        "three/addons/": "./js/vendor/three/addons/"
+      }
+    }
+  </script>
+
   <!-- Tipografías Nunito y Quicksand -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1235,6 +1245,252 @@
       .voz-ctrl-grid { grid-template-columns: 1fr; }
       .voz-prop-grid { grid-template-columns: 1fr; }
       .voz-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-segmented-pill { flex-wrap: wrap !important; gap: 3px !important; }
+      .nav-segmented-pill .tab-item { flex: 1 1 30% !important; font-size: 0.6rem !important; }
+    }
+
+    /* VISTA INTEGRADA GEMELO DIGITAL 3D (PRÁCTICA 5.4 · ESTÉTICA PASTEL CON DESTELLOS ✨) */
+    @keyframes twinSparkleFloat {
+      0%, 100% { opacity: 0.45; transform: scale(0.86) rotate(0deg); }
+      50% { opacity: 1; transform: scale(1.18) rotate(18deg); }
+    }
+    @keyframes twinGlowBorder {
+      0%, 100% { box-shadow: 0 8px 26px rgba(236, 72, 153, 0.16), 0 0 0 1px rgba(192, 132, 252, 0.28); }
+      50% { box-shadow: 0 10px 32px rgba(192, 132, 252, 0.28), 0 0 14px rgba(244, 114, 182, 0.24); }
+    }
+    .twin-stage-shell {
+      position: relative;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px solid rgba(244, 114, 182, 0.34);
+      background: radial-gradient(circle at 20% 20%, #fff0f7 0%, #f5edff 55%, #eef7ff 100%);
+      animation: twinGlowBorder 4.5s ease-in-out infinite;
+    }
+    .twin-stage-shell::before,
+    .twin-stage-shell::after {
+      content: "✦";
+      position: absolute;
+      pointer-events: none;
+      z-index: 4;
+      font-size: 0.9rem;
+      color: #f472b6;
+      text-shadow: 0 0 10px rgba(244, 114, 182, 0.85), 0 0 18px rgba(192, 132, 252, 0.7);
+      animation: twinSparkleFloat 2.8s ease-in-out infinite;
+    }
+    .twin-stage-shell::before { top: 36px; left: 10px; }
+    .twin-stage-shell::after { bottom: 38px; right: 12px; color: #a855f7; animation-delay: 1.3s; }
+
+    .twin-viewport {
+      width: 100%;
+      height: 312px;
+      position: relative;
+    }
+    .twin-hud-top {
+      position: absolute;
+      top: 7px;
+      left: 8px;
+      right: 8px;
+      z-index: 5;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      pointer-events: none;
+    }
+    .twin-hud-top > * { pointer-events: auto; }
+    .twin-cam-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 5px 7px;
+      background: linear-gradient(90deg, rgba(253, 242, 248, 0.96), rgba(243, 232, 255, 0.96), rgba(239, 246, 255, 0.96));
+      border-top: 1px solid rgba(192, 132, 252, 0.25);
+    }
+    .twin-cam-btn {
+      border: 1px solid rgba(168, 85, 247, 0.30);
+      background: rgba(255, 255, 255, 0.92);
+      color: #581c87;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 120ms ease;
+    }
+    .twin-cam-btn:hover { background: #fdf2f8; border-color: #ec4899; color: #9d174d; }
+    .twin-cam-btn.active {
+      background: linear-gradient(135deg, #f472b6, #a855f7);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 2px 8px rgba(236, 72, 153, 0.32);
+    }
+
+    .twin-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.6rem;
+      font-weight: 800;
+      border: 1px solid transparent;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+    }
+    .twin-pill-ok { background: rgba(209, 250, 229, 0.94); color: #065f46; border-color: #6ee7b7; }
+    .twin-pill-warn { background: rgba(254, 243, 199, 0.94); color: #92400e; border-color: #fcd34d; }
+    .twin-pill-err { background: rgba(255, 228, 230, 0.95); color: #9f1239; border-color: #fda4af; }
+    .twin-pill-purple { background: rgba(243, 232, 255, 0.94); color: #6b21a8; border-color: #d8b4fe; }
+    .twin-pill-pink { background: rgba(252, 231, 243, 0.95); color: #9d174d; border-color: #f9a8d4; }
+    .twin-pill-sky { background: rgba(224, 242, 254, 0.94); color: #075985; border-color: #7dd3fc; }
+
+    .twin-source-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .twin-source-btn {
+      border: 1.5px solid rgba(168, 85, 247, 0.25);
+      background: linear-gradient(145deg, #fff, #fdf4ff);
+      color: #4c1d95;
+      border-radius: 9px;
+      padding: 4px 5px;
+      font-size: 0.64rem;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+      transition: all 120ms ease;
+    }
+    .twin-source-btn.active {
+      background: linear-gradient(135deg, #ec4899, #9333ea);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 3px 10px rgba(147, 51, 234, 0.28);
+    }
+
+    .twin-pad-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .twin-pad-btn {
+      border: 1.5px solid rgba(236, 72, 153, 0.24);
+      background: linear-gradient(155deg, #ffffff, #fff1f7);
+      color: #4c1d95;
+      border-radius: 9px;
+      padding: 5px 4px;
+      font-size: 0.64rem;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 100ms ease, box-shadow 120ms ease, border-color 120ms ease;
+    }
+    .twin-pad-btn:hover {
+      border-color: #ec4899;
+      background: linear-gradient(155deg, #fff, #fce7f3);
+      box-shadow: 0 3px 10px rgba(236, 72, 153, 0.22);
+      transform: translateY(-1px);
+    }
+    .twin-pad-btn:active { transform: scale(0.97); }
+
+    .twin-demo-btn {
+      background: linear-gradient(135deg, #f472b6, #a855f7, #38bdf8);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      font-weight: 800;
+      font-size: 0.68rem;
+      padding: 4px 10px;
+      box-shadow: 0 3px 10px rgba(168, 85, 247, 0.28);
+    }
+    .twin-demo-btn:hover { color: #fff; filter: brightness(1.06); }
+    .twin-demo-btn.is-running {
+      background: linear-gradient(135deg, #f59e0b, #ec4899);
+    }
+
+    .twin-arm-btn {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border: none;
+      border-radius: 9px;
+      font-weight: 800;
+      font-size: 0.68rem;
+      padding: 4px 10px;
+    }
+    .twin-arm-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .twin-arm-btn.is-armed { background: linear-gradient(135deg, #f59e0b, #d97706); }
+
+    .twin-kpis-4 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .twin-kpi {
+      background: linear-gradient(150deg, #fff, #fdf4ff);
+      border: 1px solid rgba(192, 132, 252, 0.28);
+      border-radius: 8px;
+      padding: 4px 7px;
+      line-height: 1.18;
+    }
+    .twin-kpi-lbl { font-size: 0.54rem; font-weight: 900; color: #be185d; text-transform: uppercase; }
+    .twin-kpi-val { font-size: 0.68rem; font-weight: 900; color: #3b0764; }
+
+    .twin-log {
+      height: 88px;
+      min-height: 82px;
+      max-height: 100px;
+    }
+    .twin-map-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      max-height: 186px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .twin-map-row {
+      width: 100%;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid rgba(236, 72, 153, 0.22);
+      border-radius: 8px;
+      padding: 3px 6px;
+      cursor: pointer;
+      transition: background-color 110ms ease, border-color 110ms ease;
+    }
+    .twin-map-row:hover { background: #fff1f7; border-color: #ec4899; }
+    .twin-map-left { display: flex; align-items: center; gap: 5px; }
+    .twin-map-id {
+      font-size: 0.54rem;
+      font-weight: 900;
+      background: #f3e8ff;
+      color: #6b21a8;
+      border-radius: 999px;
+      padding: 0 5px;
+    }
+    .twin-map-code { font-size: 0.62rem; font-weight: 900; color: #3b0764; }
+    .twin-map-desc { font-size: 0.56rem; color: #6b5882; line-height: 1.15; }
+
+    .twin-loading-box {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #6b21a8;
+      background: rgba(253, 242, 248, 0.85);
+      z-index: 6;
+    }
+
+    @media (max-width: 768px) {
+      .twin-viewport { height: 255px; }
+      .twin-source-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .twin-pad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
   </style>
 </head>
@@ -1356,6 +1612,9 @@
     <div class="nav-segmented-pill">
       <button id="nav-btn-control" type="button" class="tab-item active" data-view="control">
         <i class="bi bi-controller me-1"></i>CONTROL
+      </button>
+      <button id="nav-btn-gemelo" type="button" class="tab-item" data-view="gemelo">
+        <i class="bi bi-box-seam-fill me-1"></i>GEMELO 3D ✨
       </button>
       <button id="nav-btn-cv" type="button" class="tab-item" data-view="cv">
         <i class="bi bi-camera-video-fill me-1"></i>VISIÓN CV ✨
@@ -2401,6 +2660,224 @@
     </div>
 
     <!-- -------------------------------------------------------------------
+         VISTA 1E: GEMELO DIGITAL 3D INTEGRADO (PRÁCTICA 5.4 · PASTEL ✨)
+         ------------------------------------------------------------------- -->
+    <div id="view-gemelo" class="app-view d-none">
+      <div class="cv-int-scroll">
+        <div class="row g-2 pb-1 align-items-stretch">
+
+          <!-- COLUMNA IZQUIERDA (8 cols): Escenario 3D Pastel con Destellos + Árbitro 4 Entradas + Pad Directo -->
+          <div class="col-12 col-lg-8 d-flex flex-column gap-2">
+
+            <!-- Escenario 3D Principal -->
+            <div id="twin-stage-shell" class="twin-stage-shell">
+              <div class="twin-hud-top">
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <span id="twin-badge-mode" class="twin-pill twin-pill-purple">MODO: DEMO LOCAL</span>
+                  <span id="twin-badge-pose" class="twin-pill twin-pill-sky">Pose estimada (sin sensores)</span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <span id="twin-badge-lastcmd" class="twin-pill twin-pill-pink">En espera (13 · DETENER)</span>
+                  <span id="twin-badge-fps" class="twin-pill twin-pill-ok">-- FPS</span>
+                </div>
+              </div>
+
+              <div id="twin-loading" class="twin-loading-box">Cargando Gemelo Digital 3D (970 TRUCK 1:64)... ✨</div>
+              <div id="twin-error-box" class="alert alert-danger m-2 py-1 px-2 d-none" style="font-size: 0.72rem;"></div>
+              <div id="twin-viewport" class="twin-viewport" aria-label="Visor 3D del Gemelo Digital Excavadora 970 TRUCK"></div>
+
+              <!-- Barra de 6 Vistas + Zoom + Destellos + Pivotes + Fullscreen + GLB -->
+              <div class="twin-cam-bar">
+                <div class="d-flex flex-wrap gap-1" role="group" aria-label="Vistas de cámara 3D">
+                  <button type="button" class="twin-cam-btn active" data-twin-cam="iso">3/4 ✨</button>
+                  <button type="button" class="twin-cam-btn" data-twin-cam="front">Frontal</button>
+                  <button type="button" class="twin-cam-btn" data-twin-cam="back">Trasera</button>
+                  <button type="button" class="twin-cam-btn" data-twin-cam="left">Izq.</button>
+                  <button type="button" class="twin-cam-btn" data-twin-cam="right">Der.</button>
+                  <button type="button" class="twin-cam-btn" data-twin-cam="top">Sup.</button>
+                  <button type="button" class="twin-cam-btn" data-twin-cam="bottom">Inf.</button>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                  <button id="twin-btn-zoom-in" type="button" class="twin-cam-btn" title="Acercar">+</button>
+                  <button id="twin-btn-zoom-out" type="button" class="twin-cam-btn" title="Alejar">−</button>
+                  <button id="twin-btn-sparkles" type="button" class="twin-cam-btn active" title="Activar o desactivar destellos pastel">✨ Destellos</button>
+                  <button id="twin-btn-pivots" type="button" class="twin-cam-btn" title="Mostrar ejes de pivotes reales">Pivotes</button>
+                  <button id="twin-btn-reset" type="button" class="twin-cam-btn" title="Restablecer pose y cámara">Reset</button>
+                  <button id="twin-btn-glb" type="button" class="twin-cam-btn" title="Descargar réplica 3D en formato .GLB">.GLB</button>
+                  <button id="twin-btn-fullscreen" type="button" class="twin-cam-btn" title="Pantalla completa"><i class="bi bi-arrows-fullscreen"></i></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel Compacto de Control Seguro + Árbitro de 4 Entradas + Mini-Pad -->
+            <div class="glass-card p-2 flex-grow-1 d-flex flex-column justify-content-between gap-2">
+              <div id="twin-safety-warn" class="alert alert-warning py-1 px-2 mb-0 d-none" style="font-size: 0.66rem; font-weight: 700;"></div>
+
+              <!-- Fila 1: Modo DEMO / REAL + Watchdog + Habilitar REAL + DEMO 3D + STOP -->
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-1">
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Modo Gemelo Digital">
+                    <button id="twin-mode-demo" type="button" class="btn btn-outline-primary active fw-bold py-0 px-2" style="font-size: 0.68rem;" aria-pressed="true">DEMO Local</button>
+                    <button id="twin-mode-real" type="button" class="btn btn-outline-danger fw-bold py-0 px-2" style="font-size: 0.68rem;" aria-pressed="false">REAL (WSS)</button>
+                  </div>
+                  <div class="form-check form-check-inline mb-0 ms-1" style="font-size: 0.64rem;">
+                    <input id="twin-chk-watchdog" class="form-check-input" type="checkbox" />
+                    <label for="twin-chk-watchdog" class="form-check-label fw-bold text-purple">Watchdog físico OK</label>
+                  </div>
+                  <button id="twin-btn-arm-real" type="button" class="btn twin-arm-btn" disabled>Habilitar REAL</button>
+                </div>
+
+                <div class="d-flex align-items-center gap-1 flex-nowrap">
+                  <button id="twin-btn-demo-seq" type="button" class="btn twin-demo-btn text-nowrap">DEMO 3D ✨</button>
+                  <button id="twin-btn-stop" type="button" class="btn-stop-huge py-1 px-3 text-nowrap" style="font-size: 0.72rem; border-radius: 9px;">
+                    <i class="bi bi-octagon-fill me-1"></i>DETENER
+                  </button>
+                </div>
+              </div>
+
+              <!-- Fila 2: Árbitro Centralizado de las 4 Entradas (1 activa a la vez, STOP al cambiar) -->
+              <div class="twin-source-strip" role="group" aria-label="Entrada activa única">
+                <button type="button" class="twin-source-btn active" data-twin-source="joystick" aria-pressed="true">🎮 Joystick (4.1)</button>
+                <button type="button" class="twin-source-btn" data-twin-source="cv" aria-pressed="false">📷 Visión CV (5.1)</button>
+                <button type="button" class="twin-source-btn" data-twin-source="sensores" aria-pressed="false">📱 Sensores (5.2)</button>
+                <button type="button" class="twin-source-btn" data-twin-source="voz" aria-pressed="false">🎙️ Voz IA (5.3)</button>
+              </div>
+
+              <!-- Fila 3: Mini-Pad Pastel de Control Directo (10 acciones clave) -->
+              <div class="twin-pad-grid">
+                <button type="button" class="twin-pad-btn" data-twin-cmd="ADELANTE">⬆️ 01 Adelante</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="ATRAS">⬇️ 02 Atrás</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="GIRAR_IZQUIERDA">↩️ 03 Cab. Izq</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="GIRAR_DERECHA">↪️ 04 Cab. Der</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="LUZ_LED">💡 09 LED Techo</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="MOVER_IZQUIERDA">↖️ 05 Oru. Izq</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="MOVER_DERECHA">↗️ 06 Oru. Der</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="SUBIR_BRAZO">🦾 07 Subir Brazo</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="BAJAR_BRAZO">⬇️ 08 Bajar Brazo</button>
+                <button type="button" class="twin-pad-btn" data-twin-cmd="CONTROL_REMOTO">⚡ 12 Velocidad</button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- COLUMNA DERECHA (4 cols): Sincronización & Bitácora ARRIBA + Calibración + Mapeo 13 Comandos ABAJO -->
+          <div class="col-12 col-lg-4 d-flex flex-column gap-2">
+
+            <!-- Tarjeta 1 (ARRIBA): Sincronización REST/WSS + KPIs + Bitácora -->
+            <div class="glass-card p-2">
+              <div class="card-header-clean d-flex align-items-center justify-content-between mb-1 pb-1">
+                <div class="d-flex align-items-center gap-1">
+                  <div class="header-icon-box bg-pink-soft text-pink">
+                    <i class="bi bi-stars"></i>
+                  </div>
+                  <span class="header-title">Sincronización y Estado ✨</span>
+                </div>
+                <button id="twin-btn-clearlog" type="button" class="btn btn-xs btn-outline-clean">Limpiar</button>
+              </div>
+
+              <!-- 3 Capas separadas (HTTP vs WSS vs Telemetría) -->
+              <div class="d-flex flex-column gap-1 mb-1">
+                <div class="sen-stage-box">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <span class="sen-stage-lbl">1. HTTP REST</span>
+                    <span id="twin-http-badge" class="twin-pill twin-pill-purple">Sin envíos</span>
+                  </div>
+                  <div id="twin-http-detail" class="sen-stage-sub">POST /api/control/movimiento</div>
+                </div>
+                <div class="sen-stage-box">
+                  <div class="d-flex align-items-center justify-content-between">
+                    <span class="sen-stage-lbl">2. Evento WSS (#1)</span>
+                    <span id="twin-ws-badge" class="twin-pill twin-pill-warn">En espera</span>
+                  </div>
+                  <div id="twin-ws-detail" class="sen-stage-sub">Sin replay al reconectar</div>
+                </div>
+                <div class="sen-stage-box d-flex align-items-center justify-content-between">
+                  <span class="sen-stage-lbl">3. Telemetría</span>
+                  <span id="twin-telemetry-badge" class="twin-pill twin-pill-sky">Pose estimada (sin sensores)</span>
+                </div>
+              </div>
+
+              <!-- 4 Lecturas Cinemáticas en vivo -->
+              <div class="twin-kpis-4 mb-1">
+                <div class="twin-kpi">
+                  <div class="twin-kpi-lbl">Posición X / Z</div>
+                  <div id="twin-val-pos" class="twin-kpi-val">0, 0 mm</div>
+                </div>
+                <div class="twin-kpi">
+                  <div class="twin-kpi-lbl">Giros (Cab / Ch)</div>
+                  <div id="twin-val-cab" class="twin-kpi-val">Cab 0° · Ch 0°</div>
+                </div>
+                <div class="twin-kpi">
+                  <div class="twin-kpi-lbl">Cucharón Y (≥1 mm)</div>
+                  <div id="twin-val-buckety" class="twin-kpi-val">20.3 mm</div>
+                </div>
+                <div class="twin-kpi">
+                  <div class="twin-kpi-lbl">Pistones (B / S)</div>
+                  <div id="twin-val-pistons" class="twin-kpi-val">B 39 / S 54 mm</div>
+                </div>
+              </div>
+
+              <div id="twin-log-list" class="cv-int-log twin-log" role="log" aria-live="polite"></div>
+            </div>
+
+            <!-- Panel Colapsable: Calibración Articular y Medidas 1:64 -->
+            <details class="sen-int-details">
+              <summary>
+                <span><i class="bi bi-sliders text-pink me-1"></i>Articulaciones y Medidas 1:64</span>
+                <i class="bi bi-chevron-down"></i>
+              </summary>
+              <div class="sen-int-details-body" style="font-size: 0.64rem;">
+                <div class="mb-1">
+                  <label for="twin-sl-cycle" class="d-flex justify-content-between fw-bold mb-0"><span>Ciclo Brazo 07/08</span><span id="twin-val-cycle" class="text-pink">52 %</span></label>
+                  <input id="twin-sl-cycle" type="range" class="form-range" min="0" max="100" value="52" />
+                </div>
+                <div class="mb-1">
+                  <label for="twin-sl-plat" class="d-flex justify-content-between fw-bold mb-0"><span>Cabina 360° (03/04)</span><span id="twin-val-plat" class="text-purple">0°</span></label>
+                  <input id="twin-sl-plat" type="range" class="form-range" min="-180" max="180" value="0" />
+                </div>
+                <div class="row g-1 mb-1">
+                  <div class="col-4">
+                    <label for="twin-sl-boom" class="d-flex justify-content-between fw-bold mb-0"><span>Boom</span><span id="twin-val-boom">-3°</span></label>
+                    <input id="twin-sl-boom" type="range" class="form-range" min="-45" max="27" value="-3" />
+                  </div>
+                  <div class="col-4">
+                    <label for="twin-sl-stick" class="d-flex justify-content-between fw-bold mb-0"><span>Stick</span><span id="twin-val-stick">-15°</span></label>
+                    <input id="twin-sl-stick" type="range" class="form-range" min="-47" max="33" value="-15" />
+                  </div>
+                  <div class="col-4">
+                    <label for="twin-sl-bucket" class="d-flex justify-content-between fw-bold mb-0"><span>Cucharón</span><span id="twin-val-bucket">-10°</span></label>
+                    <input id="twin-sl-bucket" type="range" class="form-range" min="-50" max="48" value="-10" />
+                  </div>
+                </div>
+                <div style="max-height: 110px; overflow-y: auto;">
+                  <table class="table table-sm mb-0" style="font-size: 0.58rem;">
+                    <thead><tr><th>Pieza</th><th class="text-end">3D (mm)</th><th class="text-end">Físico</th></tr></thead>
+                    <tbody id="twin-dims-body"></tbody>
+                  </table>
+                </div>
+              </div>
+            </details>
+
+            <!-- Tarjeta 3 (ABAJO): Mapeo Oficial de los 13 Comandos -->
+            <div class="glass-card p-2 flex-grow-1 d-flex flex-column">
+              <div class="card-header-clean d-flex align-items-center justify-content-between mb-1 pb-1">
+                <div class="d-flex align-items-center gap-1">
+                  <div class="header-icon-box bg-purple-soft text-purple">
+                    <i class="bi bi-list-check"></i>
+                  </div>
+                  <span class="header-title">Mapeo Real (13 Comandos)</span>
+                </div>
+                <span class="badge-soft badge-purple">ESP8266 ↔ 3D</span>
+              </div>
+              <div id="twin-map-list" class="twin-map-list flex-grow-1"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- -------------------------------------------------------------------
          VISTA 2: MONITOREO (TARJETA SUPERIOR FIJA + TABLA CON SCROLL INTERNO)
          ------------------------------------------------------------------- -->
     <div id="view-monitoreo" class="app-view d-none">
@@ -2869,6 +3346,6 @@
   </script>
 
   <!-- Scripts Modulares ES6 -->
-  <script type="module" src="./js/app.js?v=11.0"></script>
+  <script type="module" src="./js/app.js?v=12.1"></script>
 </body>
 </html>

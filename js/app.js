@@ -14,6 +14,7 @@ import { monitoreoInstance } from "./monitoreo.js?v=7.1";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=10.3";
 import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=9.0";
 import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.1";
+import { ExcavatorTwinController } from "./twin/twin-integration.js?v=1.0";
 
 class PlatformApp {
   constructor() {
@@ -73,14 +74,16 @@ class PlatformApp {
       badgeApi: document.getElementById("badge-api"),
       badgeRds: document.getElementById("badge-rds"),
 
-      // Navegación 6 Vistas (Control | Visión CV | Sensores | Voz IA | Monitoreo | Admin)
+      // Navegación 7 Vistas (Control | Gemelo 3D | Visión CV | Sensores | Voz IA | Monitoreo | Admin)
       navBtnControl: document.getElementById("nav-btn-control"),
+      navBtnGemelo: document.getElementById("nav-btn-gemelo"),
       navBtnCv: document.getElementById("nav-btn-cv"),
       navBtnSensores: document.getElementById("nav-btn-sensores"),
       navBtnVoz: document.getElementById("nav-btn-voz"),
       navBtnMonitoreo: document.getElementById("nav-btn-monitoreo"),
       navBtnAdmin: document.getElementById("nav-btn-admin"),
       viewControl: document.getElementById("view-control"),
+      viewGemelo: document.getElementById("view-gemelo"),
       viewCv: document.getElementById("view-cv"),
       viewSensores: document.getElementById("view-sensores"),
       viewVoz: document.getElementById("view-voz"),
@@ -176,6 +179,13 @@ class PlatformApp {
           : window.sessionStorage.getItem("iot_auth_token") || ""
     });
     this.voiceModule.init();
+
+    // 3E. Inicializar Módulo Integrado del Gemelo Digital 3D (Práctica 5.4)
+    this.twinModule = new ExcavatorTwinController({
+      onSendRealCommand: (cmd) => this.executeTwinCommand(cmd),
+      onSwitchTab: (view) => this.switchView(view)
+    });
+    this.twinModule.init();
 
     // 4. Enlazar eventos de Login, UI, Mandos y Navegación
     this.bindEvents();
@@ -312,6 +322,7 @@ class PlatformApp {
 
     // Conectar WebSocket Seguro WSS y sincronizar con AWS RDS
     this.voiceModule?.setChannelHealth({ hasSession: true });
+    this.twinModule?.setChannelHealth({ hasSession: true });
     this.wsClient.connect();
     await this.verifyHealthAndSync();
   }
@@ -320,7 +331,9 @@ class PlatformApp {
     this.cvModule?.deactivateSafely("Cierre de sesión");
     this.sensorsModule?.deactivateSafely("Cierre de sesión");
     this.voiceModule?.deactivateSafely("Cierre de sesión");
+    this.twinModule?.deactivateSafely("Cierre de sesión");
     this.voiceModule?.setChannelHealth({ hasSession: false, wsAvailable: false });
+    this.twinModule?.setChannelHealth({ hasSession: false, wsAvailable: false });
     if (this.isDemoRunning) {
       await this.cancelActiveDemo();
     }
@@ -509,8 +522,9 @@ class PlatformApp {
     // Botón Cerrar Sesión
     this.ui.btnLogout?.addEventListener("click", () => this.handleLogout());
 
-    // Navegación de 6 Vistas
+    // Navegación de 7 Vistas
     this.ui.navBtnControl?.addEventListener("click", () => this.switchView("control"));
+    this.ui.navBtnGemelo?.addEventListener("click", () => this.switchView("gemelo"));
     this.ui.navBtnCv?.addEventListener("click", () => this.switchView("cv"));
     this.ui.navBtnSensores?.addEventListener("click", () => this.switchView("sensores"));
     this.ui.navBtnVoz?.addEventListener("click", () => this.switchView("voz"));
@@ -858,6 +872,7 @@ class PlatformApp {
 
     const navButtons = [
       { el: this.ui.navBtnControl, view: "control" },
+      { el: this.ui.navBtnGemelo, view: "gemelo" },
       { el: this.ui.navBtnCv, view: "cv" },
       { el: this.ui.navBtnSensores, view: "sensores" },
       { el: this.ui.navBtnVoz, view: "voz" },
@@ -867,6 +882,7 @@ class PlatformApp {
 
     const views = [
       { el: this.ui.viewControl, view: "control" },
+      { el: this.ui.viewGemelo, view: "gemelo" },
       { el: this.ui.viewCv, view: "cv" },
       { el: this.ui.viewSensores, view: "sensores" },
       { el: this.ui.viewVoz, view: "voz" },
@@ -890,6 +906,7 @@ class PlatformApp {
     this.cvModule?.setViewActive(targetView === "cv");
     this.sensorsModule?.setViewActive(targetView === "sensores");
     this.voiceModule?.setViewActive(targetView === "voz");
+    this.twinModule?.setViewActive(targetView === "gemelo");
 
     if (targetView === "monitoreo") {
       await this.monitoreo.refreshAll(true);
@@ -967,6 +984,13 @@ class PlatformApp {
       }
     }
 
+    this.twinModule?.notifyExternalDispatch({
+      source: "cv",
+      codigo: normalized,
+      status: 200,
+      accepted: true
+    });
+
     return { ok: true, status: 200, data: { evento: "MOVIMIENTO_INDIVIDUAL", comando: normalized } };
   }
 
@@ -1032,6 +1056,13 @@ class PlatformApp {
         : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
       this.monitoreo.renderEstadoCard(estadoMostrar);
     }
+
+    this.twinModule?.notifyExternalDispatch({
+      source: "sensores",
+      codigo: cmdInfo.nombre,
+      status: res.status || 200,
+      accepted: true
+    });
 
     return { ok: true, status: res.status || 200, data: res.data };
   }
@@ -1120,6 +1151,111 @@ class PlatformApp {
       this._holdRepeatTimer = window.setInterval(() => {
         if (
           this.currentView === "voz" &&
+          this.comandoActivo === normalized &&
+          !this.isDemoRunning &&
+          this._controlSeq === mySeq
+        ) {
+          this.sendHoldKeepAlive(normalized, mySeq);
+        } else {
+          this.stopAllKeepAlives();
+        }
+      }, 360);
+    }
+
+    this.twinModule?.notifyExternalDispatch({
+      source: "voz",
+      codigo: cmdInfo.nombre,
+      status: res.status || 200,
+      latencyMs,
+      accepted: true
+    });
+
+    return { ok: true, status: res.status || 200, latencyMs, data: res.data };
+  }
+
+  /**
+   * Puente seguro desde el módulo GEMELO 3D (Práctica 5.4) en modo REAL hacia las APIs reales.
+   * Nunca se llama en modo DEMO local; respeta RBAC, propaga errores HTTP y mantiene keep-alive.
+   */
+  async executeTwinCommand(cmd) {
+    const normalized = this.normalizeCommandKey(cmd?.codigo || cmd?.nombre);
+    if (!normalized) {
+      throw new Error("Comando de Gemelo Digital vacío.");
+    }
+    if (!this.canExecuteCommand(normalized)) {
+      const err = new Error(`Permiso RBAC denegado para ${normalized}.`);
+      err.status = 403;
+      throw err;
+    }
+
+    const isPriority = normalized === "DETENER";
+    const isDiscrete =
+      isPriority ||
+      normalized === "LUZ_LED" ||
+      normalized === "ACTIVAR_SONIDO" ||
+      normalized === "DESACTIVAR_SONIDO" ||
+      normalized === "CONTROL_REMOTO";
+
+    this.stopAllKeepAlives();
+    const mySeq = this._controlSeq;
+    let origenTag = String(cmd?.origen || (isPriority ? "PRIORIDAD-DETENER" : "GEMELO-3D")).slice(0, 30);
+
+    if (isPriority) {
+      this.comandoActivo = null;
+    } else if (normalized === "LUZ_LED") {
+      this.lightEnabled = !this.lightEnabled;
+      this.updateLightButtonsUi();
+      origenTag = this.lightEnabled ? "WEB-LUZ-ON" : "WEB-LUZ-OFF";
+    } else if (normalized === "ACTIVAR_SONIDO") {
+      this.emitClaxonSound();
+      this.soundEnabled = true;
+    } else if (normalized === "DESACTIVAR_SONIDO") {
+      this.stopClaxonSound();
+      this.soundEnabled = false;
+    } else if (normalized === "CONTROL_REMOTO") {
+      this.highSpeedEnabled = !this.highSpeedEnabled;
+      api.ajustarVelocidad(this.highSpeedEnabled ? 100 : 70, CONFIG.VEHICULO_ID);
+    } else {
+      this.comandoActivo = normalized;
+    }
+
+    const cmdInfo =
+      this.commandCatalog.get(normalized) ||
+      CONFIG.DEFAULT_COMMAND_MAP[normalized] ||
+      this.commandCatalog.get("DETENER") ||
+      CONFIG.DEFAULT_COMMAND_MAP.DETENER;
+    const hwCmd = this.resolveHardwareCommand(normalized, cmdInfo);
+
+    const t0 = performance.now();
+    const res = await api.enviarMovimiento({
+      idVehiculo: CONFIG.VEHICULO_ID,
+      idComando: hwCmd.id_comando,
+      codigo: hwCmd.codigo,
+      nombre: hwCmd.nombre,
+      origen: origenTag
+    });
+    const latencyMs = Math.max(1, Math.round(performance.now() - t0));
+
+    this.lastUserCommand = { name: cmdInfo.nombre, codigo: cmdInfo.codigo, at: Date.now() };
+    if (this.ui.lblComandoActual) this.ui.lblComandoActual.textContent = cmdInfo.nombre;
+    const lblJoyDir = document.getElementById("lbl-joy-dir");
+    const displayLabel = cmdInfo.nombre === "DETENER" ? "En espera" : cmdInfo.nombre.replace(/_/g, " ");
+    if (lblJoyDir) lblJoyDir.textContent = displayLabel;
+    if (this.ui.badgeJoystickDir) this.ui.badgeJoystickDir.textContent = displayLabel;
+
+    this.updateApiIndicator("available");
+    if (this.monitoreo) {
+      const estadoMostrar = res.data?.estado
+        ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
+        : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
+      this.monitoreo.renderEstadoCard(estadoMostrar);
+    }
+
+    const durationMs = Number(cmd?.durationMs || cmd?.duracion_ms || 0);
+    if (!isDiscrete && durationMs > 500 && this.currentView === "gemelo" && this._controlSeq === mySeq && !this.isDemoRunning) {
+      this._holdRepeatTimer = window.setInterval(() => {
+        if (
+          this.currentView === "gemelo" &&
           this.comandoActivo === normalized &&
           !this.isDemoRunning &&
           this._controlSeq === mySeq
@@ -1476,6 +1612,12 @@ class PlatformApp {
         });
 
         this.updateApiIndicator("available");
+        this.twinModule?.notifyExternalDispatch({
+          source: customOrigen === "CV-GESTOS" ? "cv" : "joystick",
+          codigo: cmdInfo.nombre,
+          status: res.status || 200,
+          accepted: true
+        });
         if (this.monitoreo) {
           const estadoMostrar = res.data?.estado
             ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
@@ -1598,6 +1740,7 @@ class PlatformApp {
     this.cvModule?.deactivateSafely("Inicio de secuencia DEMO");
     this.sensorsModule?.deactivateSafely("Inicio de secuencia DEMO");
     this.voiceModule?.deactivateSafely("Inicio de secuencia DEMO");
+    this.twinModule?.deactivateSafely("Inicio de secuencia DEMO");
 
     if (this.currentRole === "INVITADO") {
       alert("Restricción RBAC: El Rol Invitado no tiene permiso para ejecutar secuencias DEMO.");
@@ -1794,10 +1937,11 @@ class PlatformApp {
 
     const evento = String(payload.evento || "").toUpperCase();
 
-    // Informar a los módulos integrados (Sensores 5.2 y Voz IA 5.3) sin atribuir movimiento físico
+    // Informar a los módulos integrados (Sensores 5.2, Voz IA 5.3 y Gemelo Digital 5.4) sin atribuir movimiento físico
     if (evento !== "PING") {
       this.sensorsModule?.recordWsEvent(payload);
       this.voiceModule?.recordWsEvent(payload);
+      this.twinModule?.recordWsEvent(payload);
     }
 
     // Ignorar eventos iniciales de conexión para no encender botones solos
@@ -2151,6 +2295,7 @@ class PlatformApp {
     this.cvModule?.setChannelHealth({ wsAvailable: state === "online" });
     this.sensorsModule?.setChannelHealth({ wsAvailable: state === "online" });
     this.voiceModule?.setChannelHealth({ wsAvailable: state === "online" });
+    this.twinModule?.setChannelHealth({ wsAvailable: state === "online" });
     if (!this.ui.badgeWs) return;
     if (state === "online") {
       this.ui.badgeWs.className = "badge rounded-pill badge-state-online";
@@ -2168,6 +2313,7 @@ class PlatformApp {
     this.cvModule?.setChannelHealth({ apiAvailable: state === "available" });
     this.sensorsModule?.setChannelHealth({ apiAvailable: state === "available" });
     this.voiceModule?.setChannelHealth({ apiAvailable: state === "available" });
+    this.twinModule?.setChannelHealth({ apiAvailable: state === "available" });
     if (!this.ui.badgeApi) return;
     if (state === "available") {
       this.ui.badgeApi.className = "badge rounded-pill badge-state-online";
