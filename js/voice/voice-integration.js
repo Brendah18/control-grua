@@ -42,9 +42,10 @@ export class ExcavatorVoiceController {
    * @param {function(object): Promise<object>} deps.onSendCommand Enlace a PlatformApp.executeVoiceCommand
    * @param {function(): string} deps.getAuthToken Obtiene el token Bearer activo de EXCAVADORA IOT
    */
-  constructor({ onSendCommand, getAuthToken }) {
+  constructor({ onSendCommand, getAuthToken, onLocalMirror = null }) {
     this.onSendCommand = onSendCommand;
     this.getAuthToken = typeof getAuthToken === "function" ? getAuthToken : () => "";
+    this.onLocalMirror = typeof onLocalMirror === "function" ? onLocalMirror : null;
     this.isViewVisible = false;
     this.isInterpreting = false;
     this.userSelectedProvider = false;
@@ -616,7 +617,15 @@ export class ExcavatorVoiceController {
 
   async handleConfirmProposal() {
     try {
-      await this.controller.confirmProposal();
+      const res = await this.controller.confirmProposal();
+      if (res && res.accepted && res.codigo) {
+        this.onLocalMirror?.({
+          source: "voz",
+          codigo: res.codigo,
+          durationMs: res.duracion_ms || 1500,
+          isLocal: Boolean(res.simulated),
+        });
+      }
     } catch (err) {
       this.log(err.message || "No se pudo confirmar la propuesta.", "error");
     }
@@ -626,7 +635,13 @@ export class ExcavatorVoiceController {
     if (this.audioManager.isRecording) {
       this.audioManager.cancelRecording();
     }
-    await this.controller.triggerEmergencyStop(reason);
+    const res = await this.controller.triggerEmergencyStop(reason);
+    this.onLocalMirror?.({
+      source: "voz",
+      codigo: "DETENER",
+      durationMs: 0,
+      isLocal: Boolean(res?.simulated),
+    });
   }
 
   renderRecordingToggle(recording, mimeType) {

@@ -1,6 +1,6 @@
-# Práctica 5.4 — Gemelo Digital 3D Integrado (`EXCAVADORA IOT · 970 TRUCK 1:64`)
+# Práctica 5.4 — Gemelo Digital 3D Embebido en los 4 Controles (`EXCAVADORA IOT · 970 TRUCK 1:64`)
 
-Gemelo Digital 3D articulado e integrado directamente dentro de la aplicación principal **`EXCAVADORA IOT`** (`frontend_control/`), reutilizando las **21 APIs Python/FastAPI en AWS EC2**, **Amazon RDS MySQL**, **WebSockets Seguros (WSS)** y las cuatro modalidades de control existentes (**Joystick 4.1**, **Visión CV 5.1**, **Sensores 5.2** y **Voz IA 5.3**) sin alterar contratos ni crear una aplicación independiente.
+Gemelo Digital 3D articulado e integrado **directamente dentro de las 4 modalidades de control** de **`EXCAVADORA IOT`** (`CONTROL` 4.1, `VISIÓN CV ✨` 5.1, `SENSORES 📱` 5.2 y `VOZ IA 🎙️` 5.3) mediante un único panel WebGL re-acoplable, reutilizando las **21 APIs Python/FastAPI en AWS EC2**, **Amazon RDS MySQL** y **WebSockets Seguros (WSS)** sin página independiente ni duplicación de contratos.
 
 ---
 
@@ -8,23 +8,23 @@ Gemelo Digital 3D articulado e integrado directamente dentro de la aplicación p
 
 ```text
 frontend_control/
-├─ index.html                         # Integra la pestaña "GEMELO 3D ✨" + importmap local de Three.js
+├─ index.html                         # Slots #twin-slot-{control,cv,sensores,voz} + panel WebGL único
 ├─ twin-phase1-validator.html         # Banco de inspección de Fase 1 (6 vistas, pivotes, tabla y .GLB)
 ├─ README_GEMELO_DIGITAL.md           # Documentación técnica y guía de validación/publicación
 ├─ tests/
-│  └─ twin-tests.html                 # 17 pruebas unitarias (cinemática, anti-suelo, WSS y árbitro)
+│  └─ twin-tests.html                 # 18 pruebas unitarias (cinemática, anti-suelo, WSS y árbitro)
 └─ js/
-   ├─ app.js                          # Orquestador PlatformApp (puente REST/WSS/RBAC y keep-alive)
+   ├─ app.js                          # Orquestador PlatformApp (acopla el Gemelo 3D en cada control)
    ├─ vendor/three/                   # Three.js r170 ESM local (OrbitControls, GLTFLoader, GLTFExporter)
    └─ twin/
       ├─ twin-specs.js                # Escala 1:64 (mm -> m), pivotes, límites, supuestos y tabla 13 cmd
       ├─ excavator-kinematics.js      # Cinemática pura (orugas diferenciales, 360°, ciclo 07/08, FK)
-      ├─ excavator-textures.js        # Texturas Canvas 2D PBR ("970 TOP", "TRUCK", goma y suelo)
-      ├─ excavator-model-970.js       # Réplica PBR 1:64 exacta (24 zapatas/oruga, 4 pistones, LED techo)
-      ├─ twin-viewer.js               # Visor Three.js PBR pastel con destellos 3D, 6 vistas, FPS y .GLB
+      ├─ excavator-textures.js        # Texturas Canvas 2D PBR ("970 TOP", "TRUCK" y plano ±30 cm numerado)
+      ├─ excavator-model-970.js       # Réplica PBR glossy 1:64 (24 zapatas/oruga, 4 pistones, LED + halo)
+      ├─ twin-viewer.js               # Visor PBR PMREM + cielo pastel + ejes X/Y/Z + flechas 3D + destellos
       ├─ twin-ws-sync.js              # Filtro id_vehiculo, deduplicación, sin replay, 3 capas trazabilidad
       ├─ twin-arbiter.js              # Árbitro único 4 entradas, STOP al cambiar, DEMO local vs REAL
-      └─ twin-integration.js          # Adaptador DOM seguro (textContent/createElement) dentro de CONTROL
+      └─ twin-integration.js          # Re-acoplamiento en 4 pestañas, banner de acción y coordenadas cm/°
 ```
 
 ---

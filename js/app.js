@@ -11,10 +11,10 @@ import { api } from "./api.js?v=7.1";
 import { IoTWebSocketClient, destelloVisualControl, limpiarDestellosVisuales } from "./websocket.js?v=7.1";
 import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
-import { ExcavatorCvController } from "./cv/cv-integration.js?v=10.3";
-import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=9.0";
-import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.1";
-import { ExcavatorTwinController } from "./twin/twin-integration.js?v=1.0";
+import { ExcavatorCvController } from "./cv/cv-integration.js?v=11.0";
+import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=10.0";
+import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.2";
+import { ExcavatorTwinController } from "./twin/twin-integration.js?v=2.1";
 
 class PlatformApp {
   constructor() {
@@ -74,16 +74,14 @@ class PlatformApp {
       badgeApi: document.getElementById("badge-api"),
       badgeRds: document.getElementById("badge-rds"),
 
-      // Navegación 7 Vistas (Control | Gemelo 3D | Visión CV | Sensores | Voz IA | Monitoreo | Admin)
+      // Navegación 6 Vistas (Control | Visión CV | Sensores | Voz IA | Monitoreo | Admin; Gemelo 3D embebido en los 4 controles)
       navBtnControl: document.getElementById("nav-btn-control"),
-      navBtnGemelo: document.getElementById("nav-btn-gemelo"),
       navBtnCv: document.getElementById("nav-btn-cv"),
       navBtnSensores: document.getElementById("nav-btn-sensores"),
       navBtnVoz: document.getElementById("nav-btn-voz"),
       navBtnMonitoreo: document.getElementById("nav-btn-monitoreo"),
       navBtnAdmin: document.getElementById("nav-btn-admin"),
       viewControl: document.getElementById("view-control"),
-      viewGemelo: document.getElementById("view-gemelo"),
       viewCv: document.getElementById("view-cv"),
       viewSensores: document.getElementById("view-sensores"),
       viewVoz: document.getElementById("view-voz"),
@@ -160,13 +158,15 @@ class PlatformApp {
 
     // 3B. Inicializar Módulo Integrado de Visión por Computadora (Práctica 5.1)
     this.cvModule = new ExcavatorCvController({
-      onSendCommand: (cmd) => this.executeCvCommand(cmd)
+      onSendCommand: (cmd) => this.executeCvCommand(cmd),
+      onLocalMirror: (ev) => this.twinModule?.mirrorControlCommand(ev)
     });
     this.cvModule.init();
 
     // 3C. Inicializar Módulo Integrado de Electrónica Sensorial (Práctica 5.2)
     this.sensorsModule = new ExcavatorSensorsController({
-      onSendCommand: (cmd) => this.executeSensorCommand(cmd)
+      onSendCommand: (cmd) => this.executeSensorCommand(cmd),
+      onLocalMirror: (ev) => this.twinModule?.mirrorControlCommand(ev)
     });
     this.sensorsModule.init();
 
@@ -176,14 +176,14 @@ class PlatformApp {
       getAuthToken: () =>
         typeof api.getAuthToken === "function"
           ? api.getAuthToken()
-          : window.sessionStorage.getItem("iot_auth_token") || ""
+          : window.sessionStorage.getItem("iot_auth_token") || "",
+      onLocalMirror: (ev) => this.twinModule?.mirrorControlCommand(ev)
     });
     this.voiceModule.init();
 
-    // 3E. Inicializar Módulo Integrado del Gemelo Digital 3D (Práctica 5.4)
+    // 3E. Inicializar Módulo Integrado del Gemelo Digital 3D (Práctica 5.4 · embebido en los 4 controles)
     this.twinModule = new ExcavatorTwinController({
-      onSendRealCommand: (cmd) => this.executeTwinCommand(cmd),
-      onSwitchTab: (view) => this.switchView(view)
+      onSendRealCommand: (cmd) => this.executeTwinCommand(cmd)
     });
     this.twinModule.init();
 
@@ -319,6 +319,7 @@ class PlatformApp {
 
     this.hideLoginModal();
     this.applyRole(role, userObj.expira_en_segundos || 300);
+    this.twinModule?.mountInControlView(this.currentView || "control");
 
     // Conectar WebSocket Seguro WSS y sincronizar con AWS RDS
     this.voiceModule?.setChannelHealth({ hasSession: true });
@@ -332,6 +333,7 @@ class PlatformApp {
     this.sensorsModule?.deactivateSafely("Cierre de sesión");
     this.voiceModule?.deactivateSafely("Cierre de sesión");
     this.twinModule?.deactivateSafely("Cierre de sesión");
+    this.twinModule?.mountInControlView("monitoreo");
     this.voiceModule?.setChannelHealth({ hasSession: false, wsAvailable: false });
     this.twinModule?.setChannelHealth({ hasSession: false, wsAvailable: false });
     if (this.isDemoRunning) {
@@ -522,9 +524,8 @@ class PlatformApp {
     // Botón Cerrar Sesión
     this.ui.btnLogout?.addEventListener("click", () => this.handleLogout());
 
-    // Navegación de 7 Vistas
+    // Navegación de 6 Vistas (Gemelo 3D se acopla automáticamente en los 4 controles)
     this.ui.navBtnControl?.addEventListener("click", () => this.switchView("control"));
-    this.ui.navBtnGemelo?.addEventListener("click", () => this.switchView("gemelo"));
     this.ui.navBtnCv?.addEventListener("click", () => this.switchView("cv"));
     this.ui.navBtnSensores?.addEventListener("click", () => this.switchView("sensores"));
     this.ui.navBtnVoz?.addEventListener("click", () => this.switchView("voz"));
@@ -872,7 +873,6 @@ class PlatformApp {
 
     const navButtons = [
       { el: this.ui.navBtnControl, view: "control" },
-      { el: this.ui.navBtnGemelo, view: "gemelo" },
       { el: this.ui.navBtnCv, view: "cv" },
       { el: this.ui.navBtnSensores, view: "sensores" },
       { el: this.ui.navBtnVoz, view: "voz" },
@@ -882,7 +882,6 @@ class PlatformApp {
 
     const views = [
       { el: this.ui.viewControl, view: "control" },
-      { el: this.ui.viewGemelo, view: "gemelo" },
       { el: this.ui.viewCv, view: "cv" },
       { el: this.ui.viewSensores, view: "sensores" },
       { el: this.ui.viewVoz, view: "voz" },
@@ -906,7 +905,7 @@ class PlatformApp {
     this.cvModule?.setViewActive(targetView === "cv");
     this.sensorsModule?.setViewActive(targetView === "sensores");
     this.voiceModule?.setViewActive(targetView === "voz");
-    this.twinModule?.setViewActive(targetView === "gemelo");
+    this.twinModule?.mountInControlView(targetView);
 
     if (targetView === "monitoreo") {
       await this.monitoreo.refreshAll(true);
@@ -984,11 +983,12 @@ class PlatformApp {
       }
     }
 
-    this.twinModule?.notifyExternalDispatch({
+    this.twinModule?.mirrorControlCommand({
       source: "cv",
       codigo: normalized,
-      status: 200,
-      accepted: true
+      durationMs: isPriority ? 0 : 1200,
+      httpStatus: 200,
+      isLocal: false
     });
 
     return { ok: true, status: 200, data: { evento: "MOVIMIENTO_INDIVIDUAL", comando: normalized } };
@@ -1057,11 +1057,13 @@ class PlatformApp {
       this.monitoreo.renderEstadoCard(estadoMostrar);
     }
 
-    this.twinModule?.notifyExternalDispatch({
+    this.twinModule?.mirrorControlCommand({
       source: "sensores",
       codigo: cmdInfo.nombre,
-      status: res.status || 200,
-      accepted: true
+      durationMs: isPriority ? 0 : 1000,
+      origen: origenTag,
+      httpStatus: res.status || 200,
+      isLocal: false
     });
 
     return { ok: true, status: res.status || 200, data: res.data };
@@ -1162,12 +1164,14 @@ class PlatformApp {
       }, 360);
     }
 
-    this.twinModule?.notifyExternalDispatch({
+    this.twinModule?.mirrorControlCommand({
       source: "voz",
       codigo: cmdInfo.nombre,
-      status: res.status || 200,
+      durationMs: isPriority ? 0 : (Number(cmd?.duracion_ms || 1500)),
+      origen: origenTag,
+      httpStatus: res.status || 200,
       latencyMs,
-      accepted: true
+      isLocal: false
     });
 
     return { ok: true, status: res.status || 200, latencyMs, data: res.data };
@@ -1252,10 +1256,11 @@ class PlatformApp {
     }
 
     const durationMs = Number(cmd?.durationMs || cmd?.duracion_ms || 0);
-    if (!isDiscrete && durationMs > 500 && this.currentView === "gemelo" && this._controlSeq === mySeq && !this.isDemoRunning) {
+    const inControlView = ["control", "cv", "sensores", "voz"].includes(this.currentView);
+    if (!isDiscrete && durationMs > 500 && inControlView && this._controlSeq === mySeq && !this.isDemoRunning) {
       this._holdRepeatTimer = window.setInterval(() => {
         if (
-          this.currentView === "gemelo" &&
+          ["control", "cv", "sensores", "voz"].includes(this.currentView) &&
           this.comandoActivo === normalized &&
           !this.isDemoRunning &&
           this._controlSeq === mySeq
@@ -1437,6 +1442,23 @@ class PlatformApp {
     };
     destelloVisualControl(hwCmd.nombre || normalized, 750);
 
+    if (this.currentView === "control" && this.twinModule?.isDemoOnlyMode()) {
+      this.twinModule.mirrorControlCommand({
+        source: "joystick",
+        codigo: hwCmd.nombre || normalized,
+        durationMs: 650,
+        origen: "DEMO-HOLD",
+        isLocal: true
+      });
+      this._keepAliveInFlight = false;
+      return;
+    }
+
+    if (this.currentView === "control" && this.twinModule?.isRealControlBlocked()) {
+      this._keepAliveInFlight = false;
+      return;
+    }
+
     const runKeepAlive = async () => {
       try {
         if (seq !== this._controlSeq || this.isDemoRunning) return;
@@ -1573,6 +1595,46 @@ class PlatformApp {
           : immediateName;
     destelloVisualControl(flashKey, 900);
 
+    // En modo DEMO Local dentro de CONTROL: animar SOLO el Gemelo 3D en vivo sin escritura física a AWS
+    const isControlDemoLocal =
+      this.currentView === "control" &&
+      customOrigen !== "CV-GESTOS" &&
+      this.twinModule?.isDemoOnlyMode();
+
+    if (isControlDemoLocal) {
+      this.twinModule.mirrorControlCommand({
+        source: "joystick",
+        codigo: immediateName,
+        durationMs: isPriority ? 0 : (immediateName === "SUBIR_BRAZO" || immediateName === "BAJAR_BRAZO" ? 1050 : 950),
+        origen: customOrigen || "DEMO-CONTROL",
+        isLocal: true
+      });
+      return;
+    }
+
+    // Seguridad Prompt Maestro: si está en REAL pero DESARMADO, bloquear escritura física (salvo DETENER prioritario)
+    if (
+      !isPriority &&
+      this.currentView === "control" &&
+      customOrigen !== "CV-GESTOS" &&
+      this.twinModule?.isRealControlBlocked()
+    ) {
+      this.twinModule.warnRealDisarmed(immediateName);
+      if (this.ui.badgeJoystickDir) {
+        this.ui.badgeJoystickDir.textContent = "REAL desarmado";
+      }
+      return;
+    }
+
+    // En modo REAL: reflejar visualmente y continuar enviando por REST/WSS real
+    this.twinModule?.mirrorControlCommand({
+      source: customOrigen === "CV-GESTOS" ? "cv" : "joystick",
+      codigo: immediateName,
+      durationMs: isPriority ? 0 : 1000,
+      origen: customOrigen || "",
+      isLocal: false
+    });
+
     const runSend = async () => {
       if (this.isDemoRunning && !isPriority) return;
 
@@ -1612,11 +1674,13 @@ class PlatformApp {
         });
 
         this.updateApiIndicator("available");
-        this.twinModule?.notifyExternalDispatch({
+        this.twinModule?.mirrorControlCommand({
           source: customOrigen === "CV-GESTOS" ? "cv" : "joystick",
           codigo: cmdInfo.nombre,
-          status: res.status || 200,
-          accepted: true
+          durationMs: isPriority ? 0 : 950,
+          origen: origenTag,
+          httpStatus: res.status || 200,
+          isLocal: false
         });
         if (this.monitoreo) {
           const estadoMostrar = res.data?.estado

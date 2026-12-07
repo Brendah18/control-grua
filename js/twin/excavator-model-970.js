@@ -433,17 +433,36 @@ function buildWhiteCab(mats) {
   );
   ledDome.position.y = 0.6 * MM;
 
-  const ledLight = new THREE.PointLight(0xffbe0b, 0.08, 0.22, 2);
-  ledLight.position.set(0, 3.2 * MM, 0);
+  const ledLight = new THREE.PointLight(0xffbe0b, 0.12, 0.26, 2);
+  ledLight.position.set(0, 3.6 * MM, 0);
 
-  ledGroup.add(ledBase, ledDome, ledLight);
+  // Halo estrella cálido sobre la baliza LED para que el encendido/apagado sea 100 % evidente
+  const haloCanvas = document.createElement("canvas");
+  haloCanvas.width = 64;
+  haloCanvas.height = 64;
+  const hctx = haloCanvas.getContext("2d");
+  const hg = hctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  hg.addColorStop(0, "rgba(255, 250, 210, 1)");
+  hg.addColorStop(0.35, "rgba(253, 224, 71, 0.78)");
+  hg.addColorStop(1, "rgba(253, 224, 71, 0)");
+  hctx.fillStyle = hg;
+  hctx.fillRect(0, 0, 64, 64);
+  const ledHaloTex = new THREE.CanvasTexture(haloCanvas);
+  ledHaloTex.colorSpace = THREE.SRGBColorSpace;
+  const ledHaloSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: ledHaloTex, transparent: true, opacity: 0.92, depthWrite: false })
+  );
+  ledHaloSprite.scale.set(18 * MM, 18 * MM, 1);
+  ledHaloSprite.position.y = 1.6 * MM;
+
+  ledGroup.add(ledBase, ledDome, ledLight, ledHaloSprite);
   cab.add(ledGroup);
 
   // Ubicar cabina en el lado izquierdo (-Z) de la plataforma
   cab.position.set(0, 0, -11.6 * MM);
   enableShadows(cab, true, true);
 
-  return { cab, ledDomeMat, ledLight };
+  return { cab, ledDomeMat, ledLight, ledHaloSprite, ledHaloTex };
 }
 
 /**
@@ -703,64 +722,64 @@ export function buildExcavator970Model() {
 
   const mats = {
     amber: new THREE.MeshStandardMaterial({
-      color: 0xe8981e,
-      roughness: 0.34,
-      metalness: 0.14,
+      color: 0xf4a626,
+      roughness: 0.28,
+      metalness: 0.16,
     }),
     cabWhite: new THREE.MeshStandardMaterial({
-      color: 0xf4f6f9,
-      roughness: 0.30,
+      color: 0xf8fafc,
+      roughness: 0.24,
       metalness: 0.06,
     }),
     darkGray: new THREE.MeshStandardMaterial({
-      color: 0x454a52,
-      roughness: 0.48,
+      color: 0x454b54,
+      roughness: 0.44,
       metalness: 0.34,
     }),
     charcoal: new THREE.MeshStandardMaterial({
-      color: 0x252930,
-      roughness: 0.62,
+      color: 0x242830,
+      roughness: 0.56,
       metalness: 0.28,
     }),
     rubber: new THREE.MeshStandardMaterial({
-      color: 0x1e2126,
+      color: 0x1d2026,
       map: texRubber,
-      roughness: 0.86,
+      roughness: 0.84,
       metalness: 0.06,
     }),
     rubberCleat: new THREE.MeshStandardMaterial({
-      color: 0x16181c,
-      roughness: 0.88,
+      color: 0x15181d,
+      roughness: 0.86,
       metalness: 0.05,
     }),
     glass: new THREE.MeshStandardMaterial({
-      color: 0x1d2532,
+      color: 0x1e293b,
       roughness: 0.14,
-      metalness: 0.42,
+      metalness: 0.45,
     }),
     bucketMetal: new THREE.MeshStandardMaterial({
-      color: 0x9ba3ad,
-      roughness: 0.30,
+      color: 0xaab3be,
+      roughness: 0.26,
       metalness: 0.78,
     }),
     steel: new THREE.MeshStandardMaterial({
-      color: 0xbac2cc,
-      roughness: 0.24,
-      metalness: 0.84,
+      color: 0xc8d0da,
+      roughness: 0.22,
+      metalness: 0.82,
     }),
     chrome: new THREE.MeshStandardMaterial({
-      color: 0xe2e8f0,
+      color: 0xf1f5f9,
       roughness: 0.12,
-      metalness: 0.94,
+      metalness: 0.90,
     }),
     bodySideLeft: new THREE.MeshStandardMaterial({
       map: texBodyLeft,
-      roughness: 0.34,
+      roughness: 0.28,
       metalness: 0.14,
     }),
     bodySideRight: new THREE.MeshStandardMaterial({
       map: texBodyRight,
-      roughness: 0.34,
+      roughness: 0.28,
       metalness: 0.14,
     }),
   };
@@ -923,7 +942,7 @@ export function buildExcavator970Model() {
   platform.add(hood);
 
   // Cabina blanca + jaula frontal + LED techo
-  const { cab, ledDomeMat, ledLight } = buildWhiteCab(mats);
+  const { cab, ledDomeMat, ledLight, ledHaloSprite, ledHaloTex } = buildWhiteCab(mats);
   platform.add(cab);
 
   // =========================================================================
@@ -1049,9 +1068,10 @@ export function buildExcavator970Model() {
 
     // Sincronizar baliza LED del techo con 09 · LUZ_LED
     const ledActive = pose.ledOn !== false;
-    ledDomeMat.emissiveIntensity = ledActive ? 2.4 : 0.08;
+    ledDomeMat.emissiveIntensity = ledActive ? 2.6 : 0.08;
     ledDomeMat.color.setHex(ledActive ? 0xffd166 : 0x7c6334);
-    ledLight.intensity = ledActive ? 0.09 : 0;
+    ledLight.intensity = ledActive ? 0.12 : 0;
+    ledHaloSprite.visible = ledActive;
 
     // Resolver transformaciones globales y alinear los 4 pistones entre sus pasadores reales
     root.updateMatrixWorld(true);
@@ -1071,8 +1091,9 @@ export function buildExcavator970Model() {
     texBodyRight.dispose();
     texTruck.dispose();
     texRubber.dispose();
+    ledHaloTex.dispose();
     root.traverse((obj) => {
-      if (obj.isMesh) {
+      if (obj.isMesh || obj.isSprite) {
         obj.geometry?.dispose();
         if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
         else obj.material?.dispose();

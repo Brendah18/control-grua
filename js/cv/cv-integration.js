@@ -26,8 +26,10 @@ export class ExcavatorCvController {
    * @param {object} deps
    * @param {function(object): Promise<object>} deps.onSendCommand Enlace a PlatformApp.executeCvCommand
    */
-  constructor({ onSendCommand }) {
+  constructor({ onSendCommand, onLocalMirror = null }) {
     this.onSendCommand = onSendCommand;
+    this.onLocalMirror = typeof onLocalMirror === "function" ? onLocalMirror : null;
+    this._lastMirroredCmd = null;
     this.el = {
       video: document.getElementById("cv-int-video"),
       canvas: document.getElementById("cv-int-canvas"),
@@ -397,6 +399,16 @@ export class ExcavatorCvController {
         : "badge bg-info text-dark rounded-pill";
     }
     this.renderLatchAndProgress(snap);
+    const curCmd = snap?.ultimoComandoEnviado || null;
+    if (curCmd && curCmd !== this._lastMirroredCmd) {
+      this._lastMirroredCmd = curCmd;
+      this.onLocalMirror?.({
+        source: "cv",
+        codigo: curCmd,
+        durationMs: curCmd === "DETENER" ? 0 : 1400,
+        isLocal: snap.mode !== "REAL",
+      });
+    }
   }
 
   renderLatchAndProgress(snap) {

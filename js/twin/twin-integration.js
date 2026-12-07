@@ -1,35 +1,45 @@
 /**
  * @file twin-integration.js
- * Adaptador modular del Gemelo Digital 3D (Práctica 5.4) integrado dentro de EXCAVADORA IOT.
+ * Gemelo Digital 3D embebido en TODAS las modalidades de control de EXCAVADORA IOT
+ * (`CONTROL`, `VISIÓN CV ✨`, `SENSORES 📱` y `VOZ IA 🎙️`) usando un ÚNICO panel WebGL
+ * re-acoplable (cero duplicación de contextos GPU, 60 FPS en móvil y escritorio).
  *
- * PRINCIPIOS SOLID & SEGURIDAD:
- * - Reutiliza los motores puros (`excavator-kinematics.js`, `excavator-model-970.js`,
- *   `twin-viewer.js`, `twin-ws-sync.js`, `twin-arbiter.js`).
- * - CERO inyección de HTML crudo (`innerHTML`): todo usa `textContent` y `createElement`.
- * - Inicia en modo `DEMO` local (cero tráfico físico) y `REAL` desarmado por defecto.
- * - Render WebGL inicializado bajo demanda y pausado al salir de la pestaña para máximo rendimiento.
- * - Destellos pastel 3D ✨ activables/desactivables, 6 vistas, pantalla completa y exportación `.glb`.
+ * CARACTERÍSTICAS:
+ * - Se acopla automáticamente en la pestaña activa y dispara STOP al cambiar de entrada.
+ * - Coordenadas métricas claras en cm y grados (plano numerado ±30 cm, ejes 3D X/Y/Z, estela y HUD).
+ * - Banner de acción en vivo + indicadores 3D direccionales para identificar al instante qué hace.
+ * - Escenario PBR pastel con reflejos de estudio, destellos de estrellas ✨ y exportación/carga .GLB.
+ * - CERO inyección de HTML crudo (`innerHTML`): todo texto dinámico usa `textContent` / `createElement`.
  */
 
 import { ExcavatorKinematics } from "./excavator-kinematics.js";
-import { ExcavatorTwinViewer, CAMERA_PRESETS } from "./twin-viewer.js";
+import { ExcavatorTwinViewer } from "./twin-viewer.js?v=2.1";
 import { TwinWsSync } from "./twin-ws-sync.js";
 import { TwinArbiter, INPUT_SOURCES } from "./twin-arbiter.js";
-import { COMMAND_KINEMATICS_MAP, DIMENSIONAL_TABLE } from "./twin-specs.js";
+import { DIMENSIONAL_TABLE } from "./twin-specs.js";
 
-function formatClock(ts = Date.now()) {
-  const d = new Date(ts);
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  const ss = String(d.getSeconds()).padStart(2, "0");
-  return `${hh}:${mm}:${ss}`;
-}
+const VIEW_TO_SOURCE = Object.freeze({
+  control: "joystick",
+  cv: "cv",
+  sensores: "sensores",
+  voz: "voz",
+});
 
-function setPill(el, tone, text) {
-  if (!el) return;
-  el.textContent = text;
-  el.className = `twin-pill twin-pill-${tone}`;
-}
+const ACTION_LABELS = Object.freeze({
+  ADELANTE:          { icon: "⬆️", text: "AVANZANDO · Orugas hacia +X ✨", tone: "pink" },
+  ATRAS:             { icon: "⬇️", text: "RETROCEDIENDO · Orugas hacia -X ✨", tone: "pink" },
+  GIRAR_IZQUIERDA:   { icon: "↩️", text: "GIRANDO CABINA · Izquierda 360° ✨", tone: "purple" },
+  GIRAR_DERECHA:     { icon: "↪️", text: "GIRANDO CABINA · Derecha 360° ✨", tone: "purple" },
+  MOVER_IZQUIERDA:   { icon: "↖️", text: "GIRO ORUGAS · Diferencial izquierda ✨", tone: "sky" },
+  MOVER_DERECHA:     { icon: "↗️", text: "GIRO ORUGAS · Diferencial derecha ✨", tone: "sky" },
+  SUBIR_BRAZO:       { icon: "🦾", text: "SUBIENDO BRAZO · Elevando cucharón ✨", tone: "pink" },
+  BAJAR_BRAZO:       { icon: "⬇️", text: "BAJANDO BRAZO · Excavando al suelo ✨", tone: "pink" },
+  LUZ_LED:           { icon: "💡", text: "LUZ LED TECHO · Baliza actualizada ✨", tone: "warn" },
+  ACTIVAR_SONIDO:    { icon: "🔊", text: "SONIDO ACTIVADO · Audio en cabina ✨", tone: "ok" },
+  DESACTIVAR_SONIDO: { icon: "🔇", text: "SONIDO SILENCIADO · Modo silencioso", tone: "purple" },
+  CONTROL_REMOTO:    { icon: "⚡", text: "VELOCIDAD · Alternando normal/rápido ✨", tone: "sky" },
+  DETENER:           { icon: "🛑", text: "EN ESPERA · Excavadora detenida", tone: "purple" },
+});
 
 const LOCAL_DEMO_STEPS = [
   { codigo: "LUZ_LED", origen: "WEB-LUZ-ON", durationMs: 450, waitMs: 550, label: "Encender LED techo" },
@@ -43,22 +53,43 @@ const LOCAL_DEMO_STEPS = [
   { codigo: "DETENER", durationMs: 0, waitMs: 300, label: "Paro final seguro" },
 ];
 
+function formatClock(ts = Date.now()) {
+  const d = new Date(ts);
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  const ss = String(d.getSeconds()).padStart(2, "0");
+  return `${hh}:${mm}:${ss}`;
+}
+
+function fmtSignedCm(meters) {
+  const cm = (Number(meters) || 0) * 100;
+  return `${cm >= 0 ? "+" : ""}${cm.toFixed(1)}`;
+}
+
+function setPill(el, tone, text) {
+  if (!el) return;
+  el.textContent = text;
+  el.className = `twin-pill twin-pill-${tone}`;
+}
+
 export class ExcavatorTwinController {
   /**
    * @param {object} deps
    * @param {function(object): Promise<object>} deps.onSendRealCommand Enlace a PlatformApp.executeTwinCommand
-   * @param {function(string): void} [deps.onSwitchTab] Permite navegar rápido a otra pestaña si se solicita
    */
-  constructor({ onSendRealCommand, onSwitchTab = () => {} }) {
+  constructor({ onSendRealCommand }) {
     this.onSendRealCommand = onSendRealCommand;
-    this.onSwitchTab = onSwitchTab;
 
+    this.activeView = "control";
     this.isViewVisible = false;
     this.viewer = null;
     this.pivotsVisible = false;
+    this.axesVisible = true;
     this.sparklesEnabled = true;
     this.localDemoRunning = false;
     this.localDemoAbort = null;
+    this._actionBannerHoldUntil = 0;
+    this._lastBannerCmd = "DETENER";
 
     this.kinematics = new ExcavatorKinematics();
 
@@ -75,6 +106,7 @@ export class ExcavatorTwinController {
         } else {
           this.kinematics.applyCommand(codigo, { durationMs, origen });
         }
+        this.showActionBanner(codigo, isStop ? 900 : Math.max(durationMs || 950, 1100));
         this.viewer?.triggerCommandSparkles(codigo);
         this.viewer?.applyPoseNow();
       },
@@ -95,22 +127,38 @@ export class ExcavatorTwinController {
       onLog: ({ message, level, at }) => this.log(message, level, at),
     });
 
+    this.slots = {
+      control: document.getElementById("twin-slot-control"),
+      cv: document.getElementById("twin-slot-cv"),
+      sensores: document.getElementById("twin-slot-sensores"),
+      voz: document.getElementById("twin-slot-voz"),
+    };
+
     this.el = {
-      // Escenario 3D y HUD
+      dockPanel: document.getElementById("twin-live-panel"),
       stageShell: document.getElementById("twin-stage-shell"),
       viewport: document.getElementById("twin-viewport"),
       loadingBox: document.getElementById("twin-loading"),
       errorBox: document.getElementById("twin-error-box"),
+
       badgeFps: document.getElementById("twin-badge-fps"),
       badgePoseMode: document.getElementById("twin-badge-pose"),
-      badgeLastCmd: document.getElementById("twin-badge-lastcmd"),
+      badgeSource: document.getElementById("twin-badge-source"),
       badgeMode: document.getElementById("twin-badge-mode"),
+      actionBanner: document.getElementById("twin-action-banner"),
       badgeSafetyWarn: document.getElementById("twin-safety-warn"),
+
+      // Coordenadas claras (cm y grados)
+      coordChassis: document.getElementById("twin-coord-chassis"),
+      coordYaw: document.getElementById("twin-coord-yaw"),
+      coordTip: document.getElementById("twin-coord-tip"),
+      coordAngles: document.getElementById("twin-coord-angles"),
 
       // Controles de cámara y visual
       camButtons: document.querySelectorAll("[data-twin-cam]"),
       btnZoomIn: document.getElementById("twin-btn-zoom-in"),
       btnZoomOut: document.getElementById("twin-btn-zoom-out"),
+      btnAxes: document.getElementById("twin-btn-axes"),
       btnPivots: document.getElementById("twin-btn-pivots"),
       btnSparkles: document.getElementById("twin-btn-sparkles"),
       btnFullscreen: document.getElementById("twin-btn-fullscreen"),
@@ -119,32 +167,23 @@ export class ExcavatorTwinController {
       inputGlbFile: document.getElementById("twin-glb-file"),
       btnResetPose: document.getElementById("twin-btn-reset"),
 
-      // Modo DEMO / REAL + Seguridad + Árbitro 4 entradas
+      // Modos DEMO / REAL + Seguridad
       btnModeDemo: document.getElementById("twin-mode-demo"),
       btnModeReal: document.getElementById("twin-mode-real"),
       chkWatchdog: document.getElementById("twin-chk-watchdog"),
       btnArmReal: document.getElementById("twin-btn-arm-real"),
       btnStop: document.getElementById("twin-btn-stop"),
       btnDemoSeq: document.getElementById("twin-btn-demo-seq"),
-      sourceButtons: document.querySelectorAll("[data-twin-source]"),
-      padButtons: document.querySelectorAll("[data-twin-cmd]"),
 
-      // Columna derecha: 3 capas + cinemática + bitácora + calibración + tabla
+      // Panel colapsable de trazabilidad + calibración + medidas
       httpBadge: document.getElementById("twin-http-badge"),
       httpDetail: document.getElementById("twin-http-detail"),
       wsBadge: document.getElementById("twin-ws-badge"),
       wsDetail: document.getElementById("twin-ws-detail"),
       telemetryBadge: document.getElementById("twin-telemetry-badge"),
-
-      valPos: document.getElementById("twin-val-pos"),
-      valCab: document.getElementById("twin-val-cab"),
-      valBucketY: document.getElementById("twin-val-buckety"),
-      valPistons: document.getElementById("twin-val-pistons"),
-
       logList: document.getElementById("twin-log-list"),
       btnClearLog: document.getElementById("twin-btn-clearlog"),
 
-      // Sliders de calibración Fase 1/2
       slCycle: document.getElementById("twin-sl-cycle"),
       slPlat: document.getElementById("twin-sl-plat"),
       slBoom: document.getElementById("twin-sl-boom"),
@@ -153,28 +192,97 @@ export class ExcavatorTwinController {
       slSpdTrack: document.getElementById("twin-sl-spd-track"),
       slSpdCab: document.getElementById("twin-sl-spd-cab"),
       slSpdArm: document.getElementById("twin-sl-spd-arm"),
-      lblSpdTrack: document.getElementById("twin-val-spd-track"),
-      lblSpdCab: document.getElementById("twin-val-spd-cab"),
-      lblSpdArm: document.getElementById("twin-val-spd-arm"),
       lblCycle: document.getElementById("twin-val-cycle"),
       lblPlat: document.getElementById("twin-val-plat"),
       lblBoom: document.getElementById("twin-val-boom"),
       lblStick: document.getElementById("twin-val-stick"),
       lblBucket: document.getElementById("twin-val-bucket"),
-
+      lblSpdTrack: document.getElementById("twin-val-spd-track"),
+      lblSpdCab: document.getElementById("twin-val-spd-cab"),
+      lblSpdArm: document.getElementById("twin-val-spd-arm"),
       dimsBody: document.getElementById("twin-dims-body"),
-      mapList: document.getElementById("twin-map-list"),
     };
   }
 
   init() {
-    if (!this.el.viewport) return;
-    this.buildReferenceTables();
+    if (!this.el.viewport || !this.el.dockPanel) return;
+    this.buildDimensionalTable();
     this.bindEvents();
     this.bindLifecycleHooks();
     this.renderArbiterState(this.arbiter.getState());
     this.renderSyncLayers(this.wsSync.getSnapshot());
-    this.log("Gemelo Digital 970 TRUCK (1:64) listo en DEMO local (sin escritura física).", "info");
+    // Nota: WebGL se inicia cuando el usuario cierra el modal de login (activateAuthenticatedSession)
+    // para evitar sobrecargar backdrop-filter sobre un canvas WebGL en renderizado por software.
+    this.log("Gemelo Digital 970 TRUCK (1:64) integrado en las 4 modalidades (inicia en DEMO Local).", "info");
+  }
+
+  /**
+   * Indica si el Gemelo está en modo DEMO Local (sin escritura física en CONTROL).
+   */
+  isDemoOnlyMode() {
+    return this.arbiter.getState().mode === "DEMO";
+  }
+
+  /**
+   * Indica si el modo REAL está seleccionado pero AÚN DESARMADO (bloquea envío físico hasta habilitar).
+   */
+  isRealControlBlocked() {
+    const st = this.arbiter.getState();
+    return st.mode === "REAL" && !st.realArmed;
+  }
+
+  warnRealDisarmed(codigo = "") {
+    this.log(
+      `Bloqueado (${codigo || "comando"}): modo REAL desarmado. Confirma Watchdog y pulsa "Armar REAL" o vuelve a DEMO Local.`,
+      "warn"
+    );
+    if (this.el.badgeSafetyWarn) {
+      this.el.badgeSafetyWarn.textContent = "Modo REAL desarmado: marca Watchdog y pulsa 'Armar REAL' antes de mover el hardware físico.";
+      this.el.badgeSafetyWarn.classList.remove("d-none");
+    }
+  }
+
+  /**
+   * Re-acopla el ÚNICO visor 3D dentro de la pestaña de control activa
+   * (`control`, `cv`, `sensores`, `voz`) y detiene suavemente si pasa a `monitoreo`/`admin`.
+   */
+  mountInControlView(targetView) {
+    this.activeView = targetView;
+    const slot = this.slots[targetView] || null;
+
+    if (!slot) {
+      this.isViewVisible = false;
+      this.stopLocalDemoSequence();
+      if (this.arbiter.getState().realArmed) {
+        this.arbiter.disarmReal("Cambio a pestaña sin control", false);
+      }
+      this.viewer?.stop();
+      return;
+    }
+
+    // Cambiar modalidad activa en el árbitro (STOP automático al cambiar entre las 4 entradas)
+    const nextSource = VIEW_TO_SOURCE[targetView] || "joystick";
+    if (this.arbiter.getState().activeSource !== nextSource) {
+      this.stopLocalDemoSequence();
+      this.arbiter.selectInputSource(nextSource).catch(() => {});
+    }
+
+    // Mover el mismo panel WebGL al slot correspondiente de esta pestaña
+    if (this.el.dockPanel.parentElement !== slot) {
+      slot.appendChild(this.el.dockPanel);
+    }
+    this.el.dockPanel.classList.remove("d-none");
+    this.el.dockPanel.classList.toggle("is-side-compact", targetView !== "control");
+
+    this.isViewVisible = true;
+    const ok = this.ensureViewerReady();
+    if (ok) {
+      this.viewer.start();
+      window.requestAnimationFrame(() => {
+        this.viewer?.resize();
+        window.setTimeout(() => this.viewer?.resize(), 90);
+      });
+    }
   }
 
   ensureViewerReady() {
@@ -189,6 +297,7 @@ export class ExcavatorTwinController {
       this.el.loadingBox?.classList.add("d-none");
       this.el.errorBox?.classList.add("d-none");
       this.viewer.setSparklesEnabled(this.sparklesEnabled);
+      this.viewer.setAxesVisible(this.axesVisible);
       this.viewer.triggerCommandSparkles("LUZ_LED");
       return true;
     } catch (err) {
@@ -206,23 +315,6 @@ export class ExcavatorTwinController {
     this.log(`[WebGL] ${message}`, "error");
   }
 
-  setViewActive(active) {
-    this.isViewVisible = Boolean(active);
-    if (this.isViewVisible) {
-      const ok = this.ensureViewerReady();
-      if (ok) {
-        this.viewer.start();
-        window.requestAnimationFrame(() => this.viewer?.resize());
-      }
-    } else {
-      this.stopLocalDemoSequence();
-      if (this.arbiter.getState().realArmed) {
-        this.arbiter.disarmReal("Cambio de pestaña en EXCAVADORA IOT", false);
-      }
-      this.viewer?.stop();
-    }
-  }
-
   setChannelHealth({ apiAvailable, wsAvailable, hasSession } = {}) {
     if (typeof wsAvailable === "boolean") {
       this.wsSync.setWsConnectionState(wsAvailable);
@@ -235,32 +327,56 @@ export class ExcavatorTwinController {
   }
 
   /**
-   * Notifica cuando el usuario usa cualquiera de las 4 entradas desde otras pestañas
-   * para reflejar la entrada activa y la aceptación HTTP en las 3 capas.
+   * Refleja en vivo en el Gemelo 3D cualquier comando ejecutado desde cualquiera de las 4 pestañas
+   * (`CONTROL`, `VISIÓN CV`, `SENSORES`, `VOZ IA`), ya sea en simulación local o en envío real.
    */
-  notifyExternalDispatch({ source = "joystick", codigo = "", status = 200, latencyMs = 0, accepted = true } = {}) {
+  mirrorControlCommand({
+    source = "joystick",
+    codigo = "DETENER",
+    durationMs = 950,
+    origen = "",
+    httpStatus = null,
+    latencyMs = 0,
+    isLocal = true,
+  } = {}) {
+    const cleanCmd = String(codigo || "DETENER").trim().toUpperCase().replace(/\s+/g, "_");
     if (source in INPUT_SOURCES) {
       this.arbiter.activeSource = source;
       this.arbiter.lastSource = source;
-      if (codigo) this.arbiter.lastCommand = String(codigo).toUpperCase();
+      this.arbiter.lastCommand = cleanCmd;
       this.renderArbiterState(this.arbiter.getState());
     }
-    if (codigo) {
-      this.wsSync.recordHttpAcceptance({ status, codigo, latencyMs, accepted });
+
+    if (httpStatus !== null) {
+      this.wsSync.recordHttpAcceptance({
+        status: httpStatus,
+        codigo: cleanCmd,
+        latencyMs,
+        accepted: httpStatus >= 200 && httpStatus < 300,
+      });
+    }
+
+    // Animar el 3D inmediatamente cuando sea local o cuando no haya WSS conectado (feedback claro)
+    const st = this.arbiter.getState();
+    if (isLocal || st.mode === "DEMO" || !st.wsOnline || cleanCmd === "DETENER" || cleanCmd === "LUZ_LED") {
+      if (cleanCmd === "DETENER" || cleanCmd === "STOP") {
+        this.kinematics.emergencyStop();
+      } else {
+        this.kinematics.applyCommand(cleanCmd, { durationMs, origen });
+      }
+      this.showActionBanner(cleanCmd, Math.max(durationMs || 950, 1100));
+      this.viewer?.triggerCommandSparkles(cleanCmd);
+      if (this.isViewVisible) this.viewer?.applyPoseNow();
     }
   }
 
-  /**
-   * Ingresa cada evento real recibido por WSS (`PlatformApp.handleWsMessage`).
-   */
   recordWsEvent(payload) {
     this.wsSync.ingestWsMessage(payload);
   }
 
   handleValidatedWsCommand(ev) {
-    // En modo REAL (o cuando viene un evento externo mientras se supervisa) animar el gemelo
     const st = this.arbiter.getState();
-    if (st.mode === "REAL" || !this.isViewVisible) {
+    if (st.mode === "REAL" || ev.origen?.startsWith("DEMO") || ev.origen?.startsWith("WSS")) {
       if (ev.evento === "VELOCIDAD_ACTUALIZADA" && Number.isFinite(ev.velocidad)) {
         this.kinematics.highSpeed = ev.velocidad >= 85;
       } else if (ev.comando) {
@@ -268,11 +384,9 @@ export class ExcavatorTwinController {
           durationMs: ev.duracionMs,
           origen: ev.origen,
         });
+        this.showActionBanner(ev.comando, Math.max(ev.duracionMs || 950, 1100));
         this.viewer?.triggerCommandSparkles(ev.comando);
         if (this.isViewVisible) this.viewer?.applyPoseNow();
-      }
-      if (this.el.badgeLastCmd && ev.comando) {
-        setPill(this.el.badgeLastCmd, ev.comando === "DETENER" ? "err" : "pink", `WSS: ${ev.comando}`);
       }
       if (this.isViewVisible) {
         this.log(`[WSS RX] ${ev.evento} · ${ev.comando || "OK"} (${ev.origen})`, "info");
@@ -280,59 +394,41 @@ export class ExcavatorTwinController {
     }
   }
 
+  showActionBanner(codigo, holdMs = 1100) {
+    const cmd = String(codigo || "DETENER").trim().toUpperCase().replace(/\s+/g, "_");
+    this._lastBannerCmd = cmd;
+    this._actionBannerHoldUntil = cmd === "DETENER" ? 0 : Date.now() + holdMs;
+    const info = ACTION_LABELS[cmd] || { icon: "🎛️", text: cmd, tone: "purple" };
+    if (this.el.actionBanner) {
+      this.el.actionBanner.textContent = `${info.icon} ${info.text}`;
+      this.el.actionBanner.className = `twin-action-banner twin-banner-${info.tone}`;
+    }
+  }
+
   deactivateSafely(reason = "Desactivación segura") {
     this.stopLocalDemoSequence();
     this.kinematics.emergencyStop();
+    this.showActionBanner("DETENER", 0);
     if (this.arbiter.getState().realArmed) {
       this.arbiter.disarmReal(reason, true);
     }
     this.viewer?.applyPoseNow();
   }
 
-  buildReferenceTables() {
-    if (this.el.dimsBody) {
-      this.el.dimsBody.textContent = "";
-      for (const row of DIMENSIONAL_TABLE) {
-        const tr = document.createElement("tr");
-        const c1 = document.createElement("td"); c1.textContent = row.pieza;
-        const c2 = document.createElement("td"); c2.className = "text-end fw-bold"; c2.textContent = `${row.modeloMm.toFixed(1)}`;
-        const c3 = document.createElement("td"); c3.className = "text-end text-muted"; c3.textContent = row.fisicoMm === null ? "Por medir" : `${row.fisicoMm.toFixed(1)}`;
-        tr.append(c1, c2, c3);
-        this.el.dimsBody.appendChild(tr);
-      }
-    }
-
-    if (this.el.mapList) {
-      this.el.mapList.textContent = "";
-      for (const item of COMMAND_KINEMATICS_MAP) {
-        const row = document.createElement("button");
-        row.type = "button";
-        row.className = "twin-map-row";
-        row.dataset.cmd = item.codigo;
-
-        const left = document.createElement("div");
-        left.className = "twin-map-left";
-        const idBadge = document.createElement("span");
-        idBadge.className = "twin-map-id";
-        idBadge.textContent = String(item.id).padStart(2, "0");
-        const codeSpan = document.createElement("span");
-        codeSpan.className = "twin-map-code";
-        codeSpan.textContent = item.codigo;
-        left.append(idBadge, codeSpan);
-
-        const desc = document.createElement("div");
-        desc.className = "twin-map-desc";
-        desc.textContent = `${item.canalEsp} · ${item.actuacion3D}`;
-
-        row.append(left, desc);
-        row.addEventListener("click", () => this.dispatchPadCommand(item.codigo));
-        this.el.mapList.appendChild(row);
-      }
+  buildDimensionalTable() {
+    if (!this.el.dimsBody) return;
+    this.el.dimsBody.textContent = "";
+    for (const row of DIMENSIONAL_TABLE) {
+      const tr = document.createElement("tr");
+      const c1 = document.createElement("td"); c1.textContent = row.pieza;
+      const c2 = document.createElement("td"); c2.className = "text-end fw-bold"; c2.textContent = `${row.modeloMm.toFixed(1)}`;
+      const c3 = document.createElement("td"); c3.className = "text-end text-muted"; c3.textContent = row.fisicoMm === null ? "Por medir" : `${row.fisicoMm.toFixed(1)}`;
+      tr.append(c1, c2, c3);
+      this.el.dimsBody.appendChild(tr);
     }
   }
 
   bindEvents() {
-    // Vistas de cámara (3/4 + 6 ortogonales)
     this.el.camButtons.forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.twinCam;
@@ -343,6 +439,12 @@ export class ExcavatorTwinController {
 
     this.el.btnZoomIn?.addEventListener("click", () => this.viewer?.zoomBy(0.84));
     this.el.btnZoomOut?.addEventListener("click", () => this.viewer?.zoomBy(1.18));
+
+    this.el.btnAxes?.addEventListener("click", () => {
+      this.axesVisible = !this.axesVisible;
+      this.viewer?.setAxesVisible(this.axesVisible);
+      this.el.btnAxes.classList.toggle("active", this.axesVisible);
+    });
 
     this.el.btnPivots?.addEventListener("click", () => {
       this.pivotsVisible = !this.pivotsVisible;
@@ -364,7 +466,7 @@ export class ExcavatorTwinController {
     this.el.btnExportGlb?.addEventListener("click", async () => {
       try {
         const res = await this.viewer?.exportGlb();
-        if (res) this.log(`Modelo 3D exportado: ${res.filename} (${(res.sizeBytes / 1024).toFixed(1)} KB).`, "success");
+        if (res) this.log(`Exportado: ${res.filename} (${(res.sizeBytes / 1024).toFixed(1)} KB).`, "success");
       } catch (err) {
         this.log(`Error exportando .GLB: ${err.message}`, "error");
       }
@@ -382,41 +484,25 @@ export class ExcavatorTwinController {
       if (!file) return;
       try {
         const res = await this.viewer?.loadCustomGlb(file);
-        if (res) this.log(`GLB cargado vía GLTFLoader: ${res.name} (${(res.sizeBytes / 1024).toFixed(1)} KB). Pulsa Reset para volver al 970 articulado.`, "success");
+        if (res) this.log(`GLB cargado (${res.name}). Pulsa Reset para volver al 970 articulado.`, "success");
       } catch (err) {
-        this.log(err.message || "Error cargando archivo .GLB", "error");
+        this.log(err.message || "Error cargando .GLB", "error");
       }
     });
 
     this.el.btnResetPose?.addEventListener("click", () => {
       this.stopLocalDemoSequence();
       this.viewer?.clearCustomGlb();
+      this.viewer?.clearTrail();
       this.kinematics.reset();
+      this.showActionBanner("DETENER", 0);
       this.viewer?.applyPoseNow();
       this.viewer?.setCameraPreset("iso");
       this.viewer?.triggerCommandSparkles("LUZ_LED");
       this.syncSlidersFromPose();
-      this.log("Pose y cámara restablecidas al origen 1:64.", "info");
+      this.log("Pose, estela y cámara restablecidas al origen (0, 0).", "info");
     });
 
-    // Calibración segura de velocidades con mediciones físicas
-    this.el.slSpdTrack?.addEventListener("input", () => {
-      const mmps = Number(this.el.slSpdTrack.value);
-      this.kinematics.setSpeedCalibration({ linearTrackMps: mmps / 1000 });
-      if (this.el.lblSpdTrack) this.el.lblSpdTrack.textContent = `${mmps} mm/s`;
-    });
-    this.el.slSpdCab?.addEventListener("input", () => {
-      const degps = Number(this.el.slSpdCab.value);
-      this.kinematics.setSpeedCalibration({ cabYawRadPs: (degps * Math.PI) / 180 });
-      if (this.el.lblSpdCab) this.el.lblSpdCab.textContent = `${degps}°/s`;
-    });
-    this.el.slSpdArm?.addEventListener("input", () => {
-      const pctps = Number(this.el.slSpdArm.value);
-      this.kinematics.setSpeedCalibration({ armCyclePerSec: pctps / 100 });
-      if (this.el.lblSpdArm) this.el.lblSpdArm.textContent = `${pctps} %/s`;
-    });
-
-    // Modos DEMO / REAL + Seguridad
     this.el.btnModeDemo?.addEventListener("click", () => {
       this.stopLocalDemoSequence();
       this.arbiter.setMode("DEMO").catch((err) => this.log(err.message, "warn"));
@@ -450,31 +536,14 @@ export class ExcavatorTwinController {
       else this.runLocalDemoSequence();
     });
 
-    // Árbitro de las 4 entradas (una activa a la vez, STOP al cambiar)
-    this.el.sourceButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const src = btn.dataset.twinSource;
-        this.stopLocalDemoSequence();
-        this.arbiter.selectInputSource(src).catch((err) => this.log(err.message, "warn"));
-      });
-    });
-
-    // Mini-pad directo de comandos
-    this.el.padButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this.dispatchPadCommand(btn.dataset.twinCmd);
-      });
-    });
-
     this.el.btnClearLog?.addEventListener("click", () => {
       if (this.el.logList) this.el.logList.textContent = "";
     });
 
-    // Sliders manuales de calibración articular (solo activos en modo DEMO para no desincronizar REAL)
+    // Sliders de inspección manual y calibración segura de velocidades
     const degToRad = (d) => (Number(d) * Math.PI) / 180;
-    const handleSlider = (fn) => () => {
+    const handleJointSlider = (fn) => () => {
       if (this.arbiter.getState().mode === "REAL") {
-        this.log("Sliders manuales bloqueados en modo REAL (usa DEMO para inspección manual).", "warn");
         this.syncSlidersFromPose();
         return;
       }
@@ -484,21 +553,37 @@ export class ExcavatorTwinController {
       this.syncSlidersFromPose();
     };
 
-    this.el.slCycle?.addEventListener("input", handleSlider(() => {
+    this.el.slCycle?.addEventListener("input", handleJointSlider(() => {
       this.kinematics.setArmProgress(Number(this.el.slCycle.value) / 100);
     }));
-    this.el.slPlat?.addEventListener("input", handleSlider(() => {
+    this.el.slPlat?.addEventListener("input", handleJointSlider(() => {
       this.kinematics.setJointAngles({ yawPlataforma: degToRad(this.el.slPlat.value) });
     }));
-    this.el.slBoom?.addEventListener("input", handleSlider(() => {
+    this.el.slBoom?.addEventListener("input", handleJointSlider(() => {
       this.kinematics.setJointAngles({ boomPitch: degToRad(this.el.slBoom.value) });
     }));
-    this.el.slStick?.addEventListener("input", handleSlider(() => {
+    this.el.slStick?.addEventListener("input", handleJointSlider(() => {
       this.kinematics.setJointAngles({ stickPitch: degToRad(this.el.slStick.value) });
     }));
-    this.el.slBucket?.addEventListener("input", handleSlider(() => {
+    this.el.slBucket?.addEventListener("input", handleJointSlider(() => {
       this.kinematics.setJointAngles({ bucketPitch: degToRad(this.el.slBucket.value) });
     }));
+
+    this.el.slSpdTrack?.addEventListener("input", () => {
+      const mmps = Number(this.el.slSpdTrack.value);
+      this.kinematics.setSpeedCalibration({ linearTrackMps: mmps / 1000 });
+      if (this.el.lblSpdTrack) this.el.lblSpdTrack.textContent = `${mmps} mm/s`;
+    });
+    this.el.slSpdCab?.addEventListener("input", () => {
+      const degps = Number(this.el.slSpdCab.value);
+      this.kinematics.setSpeedCalibration({ cabYawRadPs: (degps * Math.PI) / 180 });
+      if (this.el.lblSpdCab) this.el.lblSpdCab.textContent = `${degps}°/s`;
+    });
+    this.el.slSpdArm?.addEventListener("input", () => {
+      const pctps = Number(this.el.slSpdArm.value);
+      this.kinematics.setSpeedCalibration({ armCyclePerSec: pctps / 100 });
+      if (this.el.lblSpdArm) this.el.lblSpdArm.textContent = `${pctps} %/s`;
+    });
   }
 
   bindLifecycleHooks() {
@@ -507,57 +592,11 @@ export class ExcavatorTwinController {
         this.deactivateSafely("Pestaña oculta");
       }
     });
-
-    window.addEventListener("keydown", (e) => {
-      if (!this.isViewVisible) return;
-      const tag = (e.target?.tagName || "").toUpperCase();
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-
-      if (e.code === "Space" || e.key === "Escape") {
-        e.preventDefault();
-        this.stopLocalDemoSequence();
-        this.arbiter.triggerPriorityStop(`Atajo ${e.key === "Escape" ? "Esc" : "Espacio"}`);
-      } else if (e.key.toLowerCase() === "w") {
-        this.dispatchPadCommand("ADELANTE");
-      } else if (e.key.toLowerCase() === "s") {
-        this.dispatchPadCommand("ATRAS");
-      } else if (e.key.toLowerCase() === "a") {
-        this.dispatchPadCommand("GIRAR_IZQUIERDA");
-      } else if (e.key.toLowerCase() === "d") {
-        this.dispatchPadCommand("GIRAR_DERECHA");
-      } else if (e.key.toLowerCase() === "q") {
-        this.dispatchPadCommand("MOVER_IZQUIERDA");
-      } else if (e.key.toLowerCase() === "e") {
-        this.dispatchPadCommand("MOVER_DERECHA");
-      } else if (e.key.toLowerCase() === "r") {
-        this.dispatchPadCommand("SUBIR_BRAZO");
-      } else if (e.key.toLowerCase() === "f") {
-        this.dispatchPadCommand("BAJAR_BRAZO");
-      } else if (e.key.toLowerCase() === "l") {
-        this.dispatchPadCommand("LUZ_LED");
-      }
-    });
-  }
-
-  async dispatchPadCommand(codigo) {
-    this.stopLocalDemoSequence();
-    const cmd = String(codigo || "DETENER").toUpperCase();
-    const dur = cmd === "SUBIR_BRAZO" || cmd === "BAJAR_BRAZO" ? 1100 : 900;
-    try {
-      await this.arbiter.submitCommand({
-        source: this.arbiter.getState().activeSource,
-        codigo: cmd,
-        durationMs: dur,
-        confirmed: true,
-      });
-    } catch (err) {
-      this.log(err.message || "Comando rechazado.", "warn");
-    }
   }
 
   async runLocalDemoSequence() {
     if (this.arbiter.getState().mode !== "DEMO") {
-      this.log("La secuencia DEMO 3D solo corre en modo DEMO local (sin escritura física).", "warn");
+      this.log("Cambia a DEMO Local para correr la coreografía 3D sin hardware.", "warn");
       return;
     }
     this.stopLocalDemoSequence();
@@ -567,9 +606,9 @@ export class ExcavatorTwinController {
 
     if (this.el.btnDemoSeq) {
       this.el.btnDemoSeq.classList.add("is-running");
-      this.el.btnDemoSeq.textContent = "Detener DEMO 3D";
+      this.el.btnDemoSeq.textContent = "Parar DEMO";
     }
-    this.log("Iniciando secuencia DEMO 3D local (0 tráfico a AWS/hardware) ✨", "success");
+    this.log("Coreografía DEMO 3D local iniciada (0 tráfico a AWS) ✨", "success");
 
     try {
       for (const step of LOCAL_DEMO_STEPS) {
@@ -578,8 +617,9 @@ export class ExcavatorTwinController {
           durationMs: step.durationMs,
           origen: step.origen || "DEMO-3D-LOCAL",
         });
+        this.showActionBanner(step.codigo, step.waitMs);
         this.viewer?.triggerCommandSparkles(step.codigo);
-        this.log(`[DEMO 3D] ${step.label} (${step.codigo})`, "info");
+        this.log(`[DEMO 3D] ${step.label}`, "info");
 
         const cancelled = await new Promise((resolve) => {
           const id = window.setTimeout(() => {
@@ -622,8 +662,12 @@ export class ExcavatorTwinController {
       state.mode === "REAL" ? (state.realArmed ? "ok" : "warn") : "purple",
       state.mode === "REAL"
         ? (state.realArmed ? "REAL · ARMADO" : "REAL · DESARMADO")
-        : "MODO: DEMO LOCAL"
+        : "DEMO Local"
     );
+
+    if (this.el.badgeSource) {
+      setPill(this.el.badgeSource, "pink", `Entrada: ${state.activeSourceLabel}`);
+    }
 
     if (this.el.btnModeDemo) {
       this.el.btnModeDemo.classList.toggle("active", state.mode === "DEMO");
@@ -636,7 +680,7 @@ export class ExcavatorTwinController {
     if (this.el.btnArmReal) {
       this.el.btnArmReal.disabled = state.mode !== "REAL" || (!state.realArmed && !state.canArmReal);
       this.el.btnArmReal.classList.toggle("is-armed", state.realArmed);
-      this.el.btnArmReal.textContent = state.realArmed ? "Desarmar REAL" : "Habilitar REAL";
+      this.el.btnArmReal.textContent = state.realArmed ? "Desarmar" : "Armar REAL";
     }
     if (this.el.btnDemoSeq) {
       this.el.btnDemoSeq.disabled = state.mode !== "DEMO";
@@ -650,20 +694,6 @@ export class ExcavatorTwinController {
         this.el.badgeSafetyWarn.classList.add("d-none");
       }
     }
-
-    this.el.sourceButtons.forEach((btn) => {
-      const active = btn.dataset.twinSource === state.activeSource;
-      btn.classList.toggle("active", active);
-      btn.setAttribute("aria-pressed", String(active));
-    });
-
-    if (this.el.badgeLastCmd) {
-      setPill(
-        this.el.badgeLastCmd,
-        state.lastCommand === "DETENER" ? "purple" : "pink",
-        `Cmd: ${state.lastCommand}`
-      );
-    }
   }
 
   renderSyncLayers(snap) {
@@ -674,24 +704,19 @@ export class ExcavatorTwinController {
       this.el.httpDetail.textContent = snap.httpAcceptance.detail;
     }
     if (this.el.wsBadge) {
-      const tone = snap.wsConnected ? "ok" : "warn";
-      setPill(this.el.wsBadge, tone, `${snap.wssBroadcast.evento}`);
+      setPill(this.el.wsBadge, snap.wsConnected ? "ok" : "warn", snap.wssBroadcast.evento);
     }
     if (this.el.wsDetail) {
       this.el.wsDetail.textContent = `${snap.wssBroadcast.detail} · OK:${snap.acceptedCount} / Ign:${snap.ignoredCount}`;
     }
     if (this.el.telemetryBadge) {
-      setPill(
-        this.el.telemetryBadge,
-        snap.telemetry.hasHardwareSensors ? "ok" : "sky",
-        snap.telemetry.label
-      );
+      setPill(this.el.telemetryBadge, snap.telemetry.hasHardwareSensors ? "ok" : "sky", snap.telemetry.label);
     }
     if (this.el.badgePoseMode) {
       setPill(
         this.el.badgePoseMode,
         snap.telemetry.hasHardwareSensors ? "ok" : "sky",
-        snap.telemetry.hasHardwareSensors ? "Telemetría real" : "Pose estimada (sin sensores)"
+        snap.telemetry.hasHardwareSensors ? "Telemetría real" : "Pose estimada"
       );
     }
   }
@@ -700,31 +725,36 @@ export class ExcavatorTwinController {
     if (this.el.badgeFps) {
       setPill(this.el.badgeFps, fps >= 24 ? "ok" : "warn", `${fps} FPS`);
     }
-    if (this.el.valPos) {
-      this.el.valPos.textContent = `${(pose.x * 1000).toFixed(0)}, ${(pose.z * 1000).toFixed(0)} mm`;
+
+    // Coordenadas súper legibles en cm y grados
+    if (this.el.coordChassis) {
+      this.el.coordChassis.textContent = `X ${fmtSignedCm(pose.x)} cm · Z ${fmtSignedCm(pose.z)} cm`;
     }
-    if (this.el.valCab) {
-      const cabDeg = Math.round((pose.yawPlataforma * 180) / Math.PI);
+    if (this.el.coordYaw) {
       const chDeg = Math.round((pose.yawChasis * 180) / Math.PI);
-      this.el.valCab.textContent = `Cab ${cabDeg}° · Ch ${chDeg}°`;
+      const cabDeg = Math.round((pose.yawPlataforma * 180) / Math.PI);
+      this.el.coordYaw.textContent = `Chasis ${chDeg}° · Cabina ${cabDeg}°`;
     }
-    if (this.el.valBucketY) {
-      this.el.valBucketY.textContent = `${(pose.fk.clearances.minBucketYM * 1000).toFixed(1)} mm`;
+    if (this.el.coordTip) {
+      const tip = pose.fk.pivots.teeth;
+      this.el.coordTip.textContent = `X ${fmtSignedCm(tip.x)} · Y ${(tip.y * 100).toFixed(1)} · Z ${fmtSignedCm(tip.z)} cm`;
     }
-    if (this.el.valPistons) {
-      const pB = (pose.fk.pistons.boomLengthM * 1000).toFixed(0);
-      const pS = (pose.fk.pistons.stickLengthM * 1000).toFixed(0);
-      this.el.valPistons.textContent = `B ${pB} / S ${pS} mm`;
+    if (this.el.coordAngles) {
+      const b = Math.round((pose.boomPitch * 180) / Math.PI);
+      const s = Math.round((pose.stickPitch * 180) / Math.PI);
+      const k = Math.round((pose.bucketPitch * 180) / Math.PI);
+      this.el.coordAngles.textContent = `B ${b}° · S ${s}° · Pala ${k}°`;
     }
-    if (this.el.badgeLastCmd && pose.activeCommand) {
-      setPill(
-        this.el.badgeLastCmd,
-        pose.activeCommand === "DETENER" ? "purple" : "pink",
-        pose.activeCommand === "DETENER"
-          ? "En espera (13 · DETENER)"
-          : `${pose.activeCommand} ✨`
-      );
+
+    // Si terminó el movimiento activo, actualizar el banner a "EN ESPERA" cuando venza el hold breve
+    if (pose.activeCommand !== "DETENER") {
+      if (this._lastBannerCmd !== pose.activeCommand) {
+        this.showActionBanner(pose.activeCommand, 900);
+      }
+    } else if (Date.now() > this._actionBannerHoldUntil && this._lastBannerCmd !== "DETENER") {
+      this.showActionBanner("DETENER", 0);
     }
+
     this.syncSlidersFromPose(pose);
   }
 
@@ -763,7 +793,7 @@ export class ExcavatorTwinController {
 
     row.append(t, msg);
     this.el.logList.prepend(row);
-    while (this.el.logList.children.length > 90) {
+    while (this.el.logList.children.length > 80) {
       this.el.logList.removeChild(this.el.logList.lastChild);
     }
   }

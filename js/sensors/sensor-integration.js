@@ -33,8 +33,10 @@ export class ExcavatorSensorsController {
    * @param {object} deps
    * @param {function(object): Promise<object>} deps.onSendCommand Enlace a PlatformApp.executeSensorCommand
    */
-  constructor({ onSendCommand }) {
+  constructor({ onSendCommand, onLocalMirror = null }) {
     this.onSendCommand = onSendCommand;
+    this.onLocalMirror = typeof onLocalMirror === "function" ? onLocalMirror : null;
+    this._lastMirroredSeq = -1;
     this.maxLogs = SAFETY_DEFAULTS.MAX_CONSOLE_LOGS;
     this.isViewVisible = false;
     this.latestOrientationRaw = null;
@@ -773,6 +775,15 @@ export class ExcavatorSensorsController {
     if (snap.lastRequested) {
       if (this.el.stageRequested) this.el.stageRequested.textContent = `#${snap.lastRequested.id_comando} ${snap.lastRequested.nombre}`;
       if (this.el.stageRequestedDetail) this.el.stageRequestedDetail.textContent = `${snap.lastRequested.mode} · Seq #${snap.lastRequested.seq}`;
+      if (snap.lastRequested.seq !== this._lastMirroredSeq) {
+        this._lastMirroredSeq = snap.lastRequested.seq;
+        this.onLocalMirror?.({
+          source: "sensores",
+          codigo: snap.lastRequested.nombre,
+          durationMs: snap.lastRequested.nombre === "DETENER" ? 0 : 1000,
+          isLocal: !isRemote,
+        });
+      }
     }
     if (snap.lastHttpResult) {
       if (this.el.stageHttp) {
