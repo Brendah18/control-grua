@@ -13,6 +13,7 @@ import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=10.3";
 import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=9.0";
+import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.1";
 
 class PlatformApp {
   constructor() {
@@ -72,15 +73,17 @@ class PlatformApp {
       badgeApi: document.getElementById("badge-api"),
       badgeRds: document.getElementById("badge-rds"),
 
-      // Navegación 5 Vistas (Control | Visión CV | Sensores | Monitoreo | Admin)
+      // Navegación 6 Vistas (Control | Visión CV | Sensores | Voz IA | Monitoreo | Admin)
       navBtnControl: document.getElementById("nav-btn-control"),
       navBtnCv: document.getElementById("nav-btn-cv"),
       navBtnSensores: document.getElementById("nav-btn-sensores"),
+      navBtnVoz: document.getElementById("nav-btn-voz"),
       navBtnMonitoreo: document.getElementById("nav-btn-monitoreo"),
       navBtnAdmin: document.getElementById("nav-btn-admin"),
       viewControl: document.getElementById("view-control"),
       viewCv: document.getElementById("view-cv"),
       viewSensores: document.getElementById("view-sensores"),
+      viewVoz: document.getElementById("view-voz"),
       viewMonitoreo: document.getElementById("view-monitoreo"),
       viewAdmin: document.getElementById("view-admin"),
 
@@ -163,6 +166,16 @@ class PlatformApp {
       onSendCommand: (cmd) => this.executeSensorCommand(cmd)
     });
     this.sensorsModule.init();
+
+    // 3D. Inicializar Módulo Integrado de Control por Voz IA (Práctica 5.3)
+    this.voiceModule = new ExcavatorVoiceController({
+      onSendCommand: (cmd) => this.executeVoiceCommand(cmd),
+      getAuthToken: () =>
+        typeof api.getAuthToken === "function"
+          ? api.getAuthToken()
+          : window.sessionStorage.getItem("iot_auth_token") || ""
+    });
+    this.voiceModule.init();
 
     // 4. Enlazar eventos de Login, UI, Mandos y Navegación
     this.bindEvents();
@@ -298,6 +311,7 @@ class PlatformApp {
     this.applyRole(role, userObj.expira_en_segundos || 300);
 
     // Conectar WebSocket Seguro WSS y sincronizar con AWS RDS
+    this.voiceModule?.setChannelHealth({ hasSession: true });
     this.wsClient.connect();
     await this.verifyHealthAndSync();
   }
@@ -305,6 +319,8 @@ class PlatformApp {
   async handleLogout() {
     this.cvModule?.deactivateSafely("Cierre de sesión");
     this.sensorsModule?.deactivateSafely("Cierre de sesión");
+    this.voiceModule?.deactivateSafely("Cierre de sesión");
+    this.voiceModule?.setChannelHealth({ hasSession: false, wsAvailable: false });
     if (this.isDemoRunning) {
       await this.cancelActiveDemo();
     }
@@ -493,10 +509,11 @@ class PlatformApp {
     // Botón Cerrar Sesión
     this.ui.btnLogout?.addEventListener("click", () => this.handleLogout());
 
-    // Navegación de 5 Vistas
+    // Navegación de 6 Vistas
     this.ui.navBtnControl?.addEventListener("click", () => this.switchView("control"));
     this.ui.navBtnCv?.addEventListener("click", () => this.switchView("cv"));
     this.ui.navBtnSensores?.addEventListener("click", () => this.switchView("sensores"));
+    this.ui.navBtnVoz?.addEventListener("click", () => this.switchView("voz"));
     this.ui.navBtnMonitoreo?.addEventListener("click", () => this.switchView("monitoreo"));
     this.ui.navBtnAdmin?.addEventListener("click", () => this.switchView("admin"));
 
@@ -843,6 +860,7 @@ class PlatformApp {
       { el: this.ui.navBtnControl, view: "control" },
       { el: this.ui.navBtnCv, view: "cv" },
       { el: this.ui.navBtnSensores, view: "sensores" },
+      { el: this.ui.navBtnVoz, view: "voz" },
       { el: this.ui.navBtnMonitoreo, view: "monitoreo" },
       { el: this.ui.navBtnAdmin, view: "admin" }
     ];
@@ -851,6 +869,7 @@ class PlatformApp {
       { el: this.ui.viewControl, view: "control" },
       { el: this.ui.viewCv, view: "cv" },
       { el: this.ui.viewSensores, view: "sensores" },
+      { el: this.ui.viewVoz, view: "voz" },
       { el: this.ui.viewMonitoreo, view: "monitoreo" },
       { el: this.ui.viewAdmin, view: "admin" }
     ];
@@ -867,11 +886,10 @@ class PlatformApp {
       else el.classList.add("d-none");
     });
 
-    if (targetView !== "cv") {
-      this.stopAllKeepAlives();
-    }
+    this.stopAllKeepAlives();
     this.cvModule?.setViewActive(targetView === "cv");
     this.sensorsModule?.setViewActive(targetView === "sensores");
+    this.voiceModule?.setViewActive(targetView === "voz");
 
     if (targetView === "monitoreo") {
       await this.monitoreo.refreshAll(true);
@@ -1016,6 +1034,104 @@ class PlatformApp {
     }
 
     return { ok: true, status: res.status || 200, data: res.data };
+  }
+
+  /**
+   * Puente seguro desde el módulo VOZ IA (Práctica 5.3) hacia las APIs reales de EXCAVADORA IOT.
+   * Respeta RBAC, sincroniza Luz LED / Sonido / Velocidad / Monitoreo y mantiene keep-alive
+   * durante la duración acotada en movimientos continuos (01..08) para el ESP8266 físico.
+   */
+  async executeVoiceCommand(cmd) {
+    const normalized = this.normalizeCommandKey(cmd?.codigo || cmd?.nombre);
+    if (!normalized) {
+      throw new Error("Comando de voz vacío.");
+    }
+    if (!this.canExecuteCommand(normalized)) {
+      const err = new Error(`Permiso RBAC denegado para ${normalized}.`);
+      err.status = 403;
+      throw err;
+    }
+
+    const isPriority = normalized === "DETENER";
+    const isDiscrete =
+      isPriority ||
+      normalized === "LUZ_LED" ||
+      normalized === "ACTIVAR_SONIDO" ||
+      normalized === "DESACTIVAR_SONIDO" ||
+      normalized === "CONTROL_REMOTO";
+
+    this.stopAllKeepAlives();
+    const mySeq = this._controlSeq;
+    let origenTag = String(cmd?.origen || (isPriority ? "PRIORIDAD-DETENER" : "VOZ-IA")).slice(0, 30);
+
+    if (isPriority) {
+      this.comandoActivo = null;
+    } else if (normalized === "LUZ_LED") {
+      this.lightEnabled = !this.lightEnabled;
+      this.updateLightButtonsUi();
+      origenTag = this.lightEnabled ? "WEB-LUZ-ON" : "WEB-LUZ-OFF";
+    } else if (normalized === "ACTIVAR_SONIDO") {
+      this.emitClaxonSound();
+      this.soundEnabled = true;
+    } else if (normalized === "DESACTIVAR_SONIDO") {
+      this.stopClaxonSound();
+      this.soundEnabled = false;
+    } else if (normalized === "CONTROL_REMOTO") {
+      this.highSpeedEnabled = !this.highSpeedEnabled;
+      api.ajustarVelocidad(this.highSpeedEnabled ? 100 : 70, CONFIG.VEHICULO_ID);
+    } else {
+      this.comandoActivo = normalized;
+    }
+
+    const cmdInfo =
+      this.commandCatalog.get(normalized) ||
+      CONFIG.DEFAULT_COMMAND_MAP[normalized] ||
+      this.commandCatalog.get("DETENER") ||
+      CONFIG.DEFAULT_COMMAND_MAP.DETENER;
+    const hwCmd = this.resolveHardwareCommand(normalized, cmdInfo);
+
+    const t0 = performance.now();
+    const res = await api.enviarMovimiento({
+      idVehiculo: CONFIG.VEHICULO_ID,
+      idComando: hwCmd.id_comando,
+      codigo: hwCmd.codigo,
+      nombre: hwCmd.nombre,
+      origen: origenTag
+    });
+    const latencyMs = Math.max(1, Math.round(performance.now() - t0));
+
+    this.lastUserCommand = { name: cmdInfo.nombre, codigo: cmdInfo.codigo, at: Date.now() };
+    if (this.ui.lblComandoActual) this.ui.lblComandoActual.textContent = cmdInfo.nombre;
+    const lblJoyDir = document.getElementById("lbl-joy-dir");
+    const displayLabel = cmdInfo.nombre === "DETENER" ? "En espera" : cmdInfo.nombre.replace(/_/g, " ");
+    if (lblJoyDir) lblJoyDir.textContent = displayLabel;
+    if (this.ui.badgeJoystickDir) this.ui.badgeJoystickDir.textContent = displayLabel;
+
+    this.updateApiIndicator("available");
+    if (this.monitoreo) {
+      const estadoMostrar = res.data?.estado
+        ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
+        : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
+      this.monitoreo.renderEstadoCard(estadoMostrar);
+    }
+
+    const durationMs = Number(cmd?.duracion_ms || 0);
+    if (!isDiscrete && durationMs > 500 && this.currentView === "voz" && this._controlSeq === mySeq && !this.isDemoRunning) {
+      this._holdRepeatTimer = window.setInterval(() => {
+        if (
+          this.currentView === "voz" &&
+          this.comandoActivo === normalized &&
+          !this.isDemoRunning &&
+          this._controlSeq === mySeq
+        ) {
+          this.sendHoldKeepAlive(normalized, mySeq);
+        } else {
+          this.stopAllKeepAlives();
+        }
+      }, 360);
+    }
+
+    return { ok: true, status: res.status || 200, latencyMs, data: res.data };
   }
 
   /**
@@ -1480,6 +1596,8 @@ class PlatformApp {
   async startSelectedDemo() {
     if (this.isDemoRunning || !this.ui.selectDemo) return;
     this.cvModule?.deactivateSafely("Inicio de secuencia DEMO");
+    this.sensorsModule?.deactivateSafely("Inicio de secuencia DEMO");
+    this.voiceModule?.deactivateSafely("Inicio de secuencia DEMO");
 
     if (this.currentRole === "INVITADO") {
       alert("Restricción RBAC: El Rol Invitado no tiene permiso para ejecutar secuencias DEMO.");
@@ -1676,9 +1794,10 @@ class PlatformApp {
 
     const evento = String(payload.evento || "").toUpperCase();
 
-    // Informar al módulo integrado de Sensores (etapa 4: Evento WSS real) sin atribuir movimiento físico
+    // Informar a los módulos integrados (Sensores 5.2 y Voz IA 5.3) sin atribuir movimiento físico
     if (evento !== "PING") {
       this.sensorsModule?.recordWsEvent(payload);
+      this.voiceModule?.recordWsEvent(payload);
     }
 
     // Ignorar eventos iniciales de conexión para no encender botones solos
@@ -2031,6 +2150,7 @@ class PlatformApp {
   updateWsIndicator(state) {
     this.cvModule?.setChannelHealth({ wsAvailable: state === "online" });
     this.sensorsModule?.setChannelHealth({ wsAvailable: state === "online" });
+    this.voiceModule?.setChannelHealth({ wsAvailable: state === "online" });
     if (!this.ui.badgeWs) return;
     if (state === "online") {
       this.ui.badgeWs.className = "badge rounded-pill badge-state-online";
@@ -2047,6 +2167,7 @@ class PlatformApp {
   updateApiIndicator(state) {
     this.cvModule?.setChannelHealth({ apiAvailable: state === "available" });
     this.sensorsModule?.setChannelHealth({ apiAvailable: state === "available" });
+    this.voiceModule?.setChannelHealth({ apiAvailable: state === "available" });
     if (!this.ui.badgeApi) return;
     if (state === "available") {
       this.ui.badgeApi.className = "badge rounded-pill badge-state-online";

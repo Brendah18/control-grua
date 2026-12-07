@@ -948,6 +948,294 @@
       .sen-int-phone-3d { width: 54px; height: 84px; }
       .tab-item { font-size: 0.62rem !important; padding: 0.22rem 0.25rem !important; }
     }
+
+    /* VISTA INTEGRADA VOZ IA 5.3 (PASTEL, COMPACTA, CERO ESPACIOS MUERTOS) */
+    .voz-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .voz-pill-ok { background: #d1fae5; color: #065f46; border-color: #6ee7b7; }
+    .voz-pill-warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .voz-pill-err { background: #ffe4e6; color: #9f1239; border-color: #fda4af; }
+    .voz-pill-purple { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
+    .voz-pill-sky { background: #e0f2fe; color: #075985; border-color: #7dd3fc; }
+
+    .voz-ctrl-grid {
+      display: grid;
+      grid-template-columns: auto minmax(128px, 1fr) minmax(128px, 1fr);
+      gap: 6px;
+      align-items: stretch;
+    }
+    .voz-arm-btn {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border: 1.5px solid #047857;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      transition: all 140ms ease;
+    }
+    .voz-arm-btn:hover { filter: brightness(1.05); color: #fff; }
+    .voz-arm-btn.is-armed {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: #b45309;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+    }
+
+    .voz-fsm-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .voz-fsm-step {
+      font-size: 0.56rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #f8f5ff;
+      color: #7c6896;
+      border: 1px solid rgba(168, 85, 247, 0.22);
+      letter-spacing: 0.02em;
+    }
+    .voz-fsm-step.is-current {
+      background: linear-gradient(135deg, #ec4899, #9333ea);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 2px 6px rgba(147, 51, 234, 0.28);
+    }
+    .voz-fsm-step.is-error {
+      background: linear-gradient(135deg, #f43f5e, #be123c);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .voz-select {
+      appearance: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      background-color: rgba(255, 255, 255, 0.96) !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%237e22ce'%3E%3Cpath d='M3.2 5.6a.75.75 0 0 1 1.06 0L8 9.34l3.74-3.74a.75.75 0 1 1 1.06 1.06l-4.27 4.27a.75.75 0 0 1-1.06 0L3.2 6.66a.75.75 0 0 1 0-1.06Z'/%3E%3C/svg%3E") !important;
+      background-repeat: no-repeat !important;
+      background-position: right 8px center !important;
+      background-size: 12px 12px !important;
+      padding: 2px 26px 2px 10px !important;
+      height: 28px !important;
+      line-height: 1.25 !important;
+      font-size: 0.68rem !important;
+      white-space: nowrap;
+    }
+
+    .voz-wave-wrap {
+      background: linear-gradient(135deg, #fdf2f8, #f5f3ff);
+      border: 1.5px solid rgba(168, 85, 247, 0.24);
+      border-radius: 10px;
+      padding: 5px 8px;
+    }
+    .voz-wave-canvas {
+      width: 100%;
+      height: 36px;
+      display: block;
+      border-radius: 6px;
+    }
+    .voz-rec-bar-track {
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.16);
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .voz-rec-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ec4899, #9333ea, #0284c7);
+      transition: width 80ms linear;
+    }
+    .voz-record-btn {
+      background: linear-gradient(135deg, #ec4899, #9333ea);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.72rem;
+      padding: 5px 12px;
+      box-shadow: 0 4px 12px rgba(236, 72, 153, 0.28);
+      transition: transform 120ms ease, filter 120ms ease;
+    }
+    .voz-record-btn:hover { filter: brightness(1.06); color: #fff; }
+    .voz-record-btn.is-recording {
+      background: linear-gradient(135deg, #ef4444, #be123c);
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.26);
+    }
+
+    .voz-phrase-input {
+      resize: none;
+      height: 28px;
+      min-height: 28px;
+      max-height: 44px;
+      font-size: 0.7rem;
+      border-radius: 9px !important;
+      border: 1.5px solid rgba(168, 85, 247, 0.28) !important;
+      padding: 3px 9px !important;
+      line-height: 1.35;
+    }
+    .voz-phrase-input:focus {
+      border-color: #ec4899 !important;
+      box-shadow: 0 0 0 2px rgba(236, 72, 153, 0.18) !important;
+    }
+
+    .voz-transcript-box {
+      background: linear-gradient(90deg, #fdf2f8, #f5f3ff);
+      border: 1px solid rgba(236, 72, 153, 0.26);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #4c1d95;
+      min-height: 26px;
+      display: flex;
+      align-items: center;
+    }
+    .voz-prop-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+      gap: 7px;
+      align-items: stretch;
+    }
+    .voz-json-pre {
+      background: #1b0a33;
+      color: #f5d0fe;
+      border-radius: 9px;
+      padding: 6px 8px;
+      margin: 0;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.64rem;
+      line-height: 1.26;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .voz-summary-box {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(168, 85, 247, 0.24);
+      border-radius: 9px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 0.66rem;
+    }
+    .voz-confirm-btn {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 0.7rem;
+      padding: 5px 8px;
+    }
+    .voz-confirm-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .voz-int-log {
+      height: 86px;
+      min-height: 82px;
+      max-height: 98px;
+    }
+
+    .voz-cat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      align-content: start;
+    }
+    .voz-cat-tile {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1.5px solid rgba(236, 72, 153, 0.22);
+      border-radius: 8px;
+      padding: 4px 6px;
+      cursor: pointer;
+      transition: transform 110ms ease, border-color 110ms ease, background-color 110ms ease;
+    }
+    .voz-cat-tile:hover {
+      border-color: #ec4899;
+      background: #fff1f7;
+      transform: translateY(-1px);
+    }
+    .voz-cat-tile[data-cmd="DETENER"] {
+      grid-column: 1 / -1;
+      background: linear-gradient(90deg, #fff1f2, #ffe4e6);
+      border-color: rgba(244, 63, 94, 0.4);
+    }
+    .voz-cat-tile.is-proposed {
+      border-color: #9333ea;
+      background: #f3e8ff;
+      box-shadow: 0 0 0 2px rgba(147, 51, 234, 0.22);
+    }
+    .voz-cat-tile.is-active {
+      border-color: #10b981;
+      background: #d1fae5;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.28);
+    }
+    .voz-cat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      line-height: 1.1;
+    }
+    .voz-cat-left {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    .voz-cat-id {
+      font-size: 0.54rem;
+      font-weight: 900;
+      color: #7e22ce;
+      background: #f3e8ff;
+      border-radius: 999px;
+      padding: 1px 5px;
+      flex-shrink: 0;
+    }
+    .voz-cat-icon { font-size: 0.78rem; line-height: 1; flex-shrink: 0; }
+    .voz-cat-code {
+      font-size: 0.63rem;
+      font-weight: 900;
+      color: #3b0764;
+      line-height: 1.1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .voz-cat-say {
+      font-size: 0.56rem;
+      color: #6b5882;
+      line-height: 1.15;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    @media (max-width: 768px) {
+      .voz-ctrl-grid { grid-template-columns: 1fr; }
+      .voz-prop-grid { grid-template-columns: 1fr; }
+      .voz-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 </head>
 <body class="viewport-app">
@@ -1074,6 +1362,9 @@
       </button>
       <button id="nav-btn-sensores" type="button" class="tab-item" data-view="sensores">
         <i class="bi bi-phone-vibrate-fill me-1"></i>SENSORES 📱
+      </button>
+      <button id="nav-btn-voz" type="button" class="tab-item" data-view="voz">
+        <i class="bi bi-mic-fill me-1"></i>VOZ IA 🎙️
       </button>
       <button id="nav-btn-monitoreo" type="button" class="tab-item" data-view="monitoreo">
         <i class="bi bi-speedometer2 me-1"></i>MONITOREO
@@ -1839,6 +2130,277 @@
     </div>
 
     <!-- -------------------------------------------------------------------
+         VISTA 1D: CONTROL POR VOZ IA INTEGRADO (PRÁCTICA 5.3 · COMPACTO)
+         ------------------------------------------------------------------- -->
+    <div id="view-voz" class="app-view d-none">
+      <div class="cv-int-scroll">
+        <div class="row g-2 pb-1 align-items-stretch">
+
+          <!-- COLUMNA IZQUIERDA (7 cols): Control Seguro + Voz en Vivo + Propuesta y Confirmación -->
+          <div class="col-12 col-lg-7 d-flex flex-column gap-2">
+
+            <!-- Tarjeta 1: Control Seguro -->
+            <div class="glass-card p-2">
+              <div class="card-header-clean d-flex flex-wrap align-items-center justify-content-between gap-1 mb-1 pb-1">
+                <div class="d-flex align-items-center gap-1">
+                  <div class="header-icon-box bg-pink-soft text-pink">
+                    <i class="bi bi-shield-check"></i>
+                  </div>
+                  <span class="header-title">Control Seguro</span>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <span id="voz-int-badge-ia" class="voz-pill voz-pill-warn">IA: Verificando...</span>
+                  <span id="voz-int-badge-mode" class="voz-pill voz-pill-purple">MODO: SIMULACIÓN</span>
+                  <span id="voz-int-badge-state" class="voz-pill voz-pill-warn">ESTADO: DESARMADO</span>
+                </div>
+              </div>
+
+              <div class="voz-ctrl-grid mb-1">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Modo de operación de voz">
+                  <button id="voz-int-mode-local" type="button" class="btn btn-outline-primary active fw-bold py-1 px-2" style="font-size: 0.7rem;" aria-pressed="true">
+                    Simulación Local
+                  </button>
+                  <button id="voz-int-mode-real" type="button" class="btn btn-outline-danger fw-bold py-1 px-2" style="font-size: 0.7rem;" aria-pressed="false" disabled>
+                    Envío Real
+                  </button>
+                </div>
+
+                <button id="voz-int-btn-arm" type="button" class="btn voz-arm-btn" aria-pressed="false">
+                  Habilitar envío
+                </button>
+
+                <button id="voz-int-btn-stop" type="button" class="btn-stop-huge py-1 px-2" style="font-size: 0.74rem; border-radius: 10px;">
+                  <i class="bi bi-octagon-fill me-1"></i>DETENER
+                </button>
+              </div>
+
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 pt-1 border-top">
+                <div class="voz-fsm-strip" aria-label="Estados del flujo de voz">
+                  <span id="voz-fsm-DESARMADO" class="voz-fsm-step is-current">DESARMADO</span>
+                  <span id="voz-fsm-GRABANDO" class="voz-fsm-step">GRABANDO</span>
+                  <span id="voz-fsm-INTERPRETANDO" class="voz-fsm-step">INTERPRETANDO</span>
+                  <span id="voz-fsm-PROPUESTA" class="voz-fsm-step">PROPUESTA</span>
+                  <span id="voz-fsm-CONFIRMADO" class="voz-fsm-step">CONFIRMADO</span>
+                  <span id="voz-fsm-ERROR" class="voz-fsm-step">ERROR</span>
+                </div>
+                <div class="d-flex align-items-center gap-1" style="font-size: 0.66rem;">
+                  <span class="text-soft-muted fw-bold">Activo:</span>
+                  <span id="voz-int-active-cmd" class="voz-pill voz-pill-purple">13 · DETENER</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tarjeta 2: Voz en Vivo -->
+            <div class="glass-card p-2">
+              <div class="card-header-clean d-flex flex-wrap align-items-center justify-content-between gap-1 mb-2 pb-1">
+                <div class="d-flex align-items-center gap-1">
+                  <div class="header-icon-box bg-purple-soft text-purple">
+                    <i class="bi bi-mic-fill"></i>
+                  </div>
+                  <span class="header-title">Voz en Vivo ✨</span>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                  <label for="voz-int-provider" class="small fw-bold text-soft-muted mb-0" style="font-size: 0.66rem;">Motor:</label>
+                  <select id="voz-int-provider" class="form-select form-select-sm select-clean voz-select" style="width: auto;">
+                    <option value="groq">Groq</option>
+                    <option value="gemini">Gemini</option>
+                  </select>
+                  <span id="voz-int-latency" class="voz-pill voz-pill-sky">Latencia: —</span>
+                </div>
+              </div>
+
+              <div id="voz-int-fallback-alert" class="alert alert-warning py-1 px-2 mb-1 d-none" style="font-size: 0.68rem;"></div>
+
+              <div class="voz-wave-wrap mb-1">
+                <canvas id="voz-int-wave" class="voz-wave-canvas" width="640" height="36" aria-label="Forma de onda de voz"></canvas>
+                <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 0.62rem;">
+                  <span id="voz-int-rec-state" class="fw-bold text-purple">Micrófono listo</span>
+                  <div class="d-flex gap-2 fw-bold text-soft-muted">
+                    <span id="voz-int-rms">RMS 0.000</span>
+                    <span id="voz-int-timer">0.0 s / 8.0 s</span>
+                  </div>
+                </div>
+                <div class="voz-rec-bar-track">
+                  <div id="voz-int-rec-bar" class="voz-rec-bar-fill"></div>
+                </div>
+              </div>
+
+              <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
+                <button id="voz-int-btn-record" type="button" class="btn voz-record-btn flex-grow-1">
+                  Grabar voz (M)
+                </button>
+                <button id="voz-int-btn-cancel-rec" type="button" class="btn btn-sm btn-outline-secondary rounded-pill fw-bold px-3 py-1" style="font-size: 0.68rem;" disabled>
+                  Cancelar
+                </button>
+                <button id="voz-int-btn-upload" type="button" class="btn btn-sm btn-outline-clean rounded-pill fw-bold px-3 py-1" style="font-size: 0.68rem;">
+                  <i class="bi bi-upload me-1"></i>Subir audio
+                </button>
+                <input id="voz-int-file" type="file" accept="audio/*" class="d-none" />
+              </div>
+
+              <div class="row g-1 align-items-center">
+                <div class="col-12 col-sm-5">
+                  <select id="voz-int-mic-select" class="form-select form-select-sm select-clean voz-select" aria-label="Seleccionar micrófono">
+                    <option value="">Micrófono automático</option>
+                  </select>
+                </div>
+                <div class="col-12 col-sm-7">
+                  <div class="d-flex gap-1 align-items-center">
+                    <textarea
+                      id="voz-int-phrase"
+                      rows="1"
+                      class="form-control form-control-sm voz-phrase-input flex-grow-1"
+                      placeholder="Probar frase (ej. Sube el brazo 2 segundos)..."
+                      autocomplete="off"
+                      aria-label="Frase de prueba local"
+                    ></textarea>
+                    <button id="voz-int-btn-test" type="button" class="btn btn-sm btn-login-primary px-3" style="font-size: 0.7rem; white-space: nowrap;">
+                      Probar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tarjeta 3: Propuesta y Confirmación -->
+            <div class="glass-card p-2 flex-grow-1 d-flex flex-column">
+              <div class="card-header-clean d-flex align-items-center justify-content-between mb-1 pb-1">
+                <div class="d-flex align-items-center gap-1">
+                  <div class="header-icon-box bg-pink-soft text-pink">
+                    <i class="bi bi-check2-square"></i>
+                  </div>
+                  <span class="header-title">Propuesta y Confirmación</span>
+                </div>
+                <span id="voz-int-badge-proposal" class="voz-pill voz-pill-purple">Sin propuesta</span>
+              </div>
+
+              <div id="voz-int-transcript" class="voz-transcript-box mb-1" aria-live="polite">
+                Graba una orden o pulsa un comando del catálogo para generar una propuesta.
+              </div>
+
+              <div class="voz-prop-grid mb-1">
+                <pre id="voz-int-json" class="voz-json-pre">{
+  "valido": false,
+  "transcripcion": "",
+  "codigo": null,
+  "duracion_ms": null
+}</pre>
+                <div class="voz-summary-box">
+                  <div>
+                    <div class="d-flex justify-content-between">
+                      <span class="text-soft-muted fw-bold">Comando:</span>
+                      <span id="voz-int-prop-code" class="fw-bold text-purple">—</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                      <span class="text-soft-muted fw-bold">Duración:</span>
+                      <span id="voz-int-prop-dur" class="fw-bold">—</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                      <span class="text-soft-muted fw-bold">Vigencia:</span>
+                      <span id="voz-int-prop-exp" class="fw-bold text-pink">—</span>
+                    </div>
+                    <div id="voz-int-prop-reason" class="text-soft-muted mt-1" style="font-size: 0.62rem; line-height: 1.25;">
+                      Ningún movimiento se ejecuta sin tu confirmación.
+                    </div>
+                  </div>
+                  <div class="d-flex flex-column gap-1 mt-1">
+                    <button id="voz-int-btn-confirm" type="button" class="btn voz-confirm-btn w-100" disabled>
+                      <i class="bi bi-check-circle-fill me-1"></i>Confirmar y enviar (Enter)
+                    </button>
+                    <button id="voz-int-btn-discard" type="button" class="btn btn-xs btn-outline-secondary rounded-pill fw-bold w-100" style="font-size: 0.66rem;" disabled>
+                      Descartar (X)
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row g-1 mt-auto pt-1 border-top">
+                <div class="col-6">
+                  <div class="sen-stage-box">
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                      <span class="sen-stage-lbl">HTTP REST</span>
+                      <span id="voz-int-http-badge" class="voz-pill voz-pill-purple">Sin envíos</span>
+                    </div>
+                    <div id="voz-int-http-detail" class="sen-stage-sub">POST /api/control/movimiento</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="sen-stage-box">
+                    <div class="d-flex align-items-center justify-content-between mb-1">
+                      <span class="sen-stage-lbl">Evento WSS</span>
+                      <span id="voz-int-ws-badge" class="voz-pill voz-pill-sky">En espera</span>
+                    </div>
+                    <div id="voz-int-ws-detail" class="sen-stage-sub">Difusión en tiempo real</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- COLUMNA DERECHA (5 cols): Bitácora ARRIBA + Servicio IA colapsable + Catálogo 13 ABAJO -->
+          <div class="col-12 col-lg-5 d-flex flex-column gap-2">
+
+            <!-- Tarjeta 1 (ARRIBA): Bitácora de Eventos -->
+            <div class="glass-card p-2">
+              <div class="card-header-clean d-flex align-items-center justify-content-between mb-1 pb-1">
+                <div class="d-flex align-items-center gap-1">
+                  <div class="header-icon-box bg-purple-soft text-purple">
+                    <i class="bi bi-terminal-fill"></i>
+                  </div>
+                  <span class="header-title">Bitácora de Eventos</span>
+                </div>
+                <button id="voz-int-btn-clearlog" type="button" class="btn btn-xs btn-outline-clean">Limpiar</button>
+              </div>
+              <div id="voz-int-log-list" class="cv-int-log voz-int-log" role="log" aria-live="polite"></div>
+            </div>
+
+            <!-- Panel colapsable: Servicio de Voz IA -->
+            <details class="sen-int-details">
+              <summary>
+                <span><i class="bi bi-cpu-fill text-pink me-1"></i>Servicio de Voz IA (Conexión y Swagger)</span>
+                <i class="bi bi-chevron-down"></i>
+              </summary>
+              <div class="sen-int-details-body">
+                <label for="voz-int-ai-url" class="form-label mb-1 fw-bold" style="font-size: 0.64rem; color: #581c87;">URL del Servicio de Voz IA</label>
+                <div class="d-flex gap-1 mb-1">
+                  <input id="voz-int-ai-url" type="url" class="form-control form-control-sm select-clean" style="font-size: 0.68rem;" placeholder="http://127.0.0.1:8001" />
+                  <button id="voz-int-save-ai" type="button" class="btn btn-xs btn-login-primary px-2" style="font-size: 0.66rem; white-space: nowrap;">Guardar</button>
+                </div>
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 mb-1">
+                  <div class="d-flex flex-wrap gap-1">
+                    <button id="voz-int-use-local" type="button" class="btn btn-xs btn-outline-clean" style="font-size: 0.62rem;">Local :8001</button>
+                    <button id="voz-int-use-ec2" type="button" class="btn btn-xs btn-outline-clean" style="font-size: 0.62rem;">AWS EC2 :8001</button>
+                    <button id="voz-int-check-ai" type="button" class="btn btn-xs btn-outline-success rounded-pill fw-bold" style="font-size: 0.62rem;">Verificar</button>
+                  </div>
+                  <a id="voz-int-ai-swagger" href="https://52.4.170.82:8001/docs" target="_blank" rel="noopener noreferrer" class="small fw-bold text-purple text-decoration-none" style="font-size: 0.64rem;">
+                    Swagger IA <i class="bi bi-box-arrow-up-right"></i>
+                  </a>
+                </div>
+                <input id="voz-int-aux-token" type="password" class="form-control form-control-sm select-clean" style="font-size: 0.66rem;" placeholder="Token auxiliar opcional (por defecto usa tu sesión)" autocomplete="new-password" />
+              </div>
+            </details>
+
+            <!-- Tarjeta 3 (ABAJO): Catálogo de Comandos (13) -->
+            <div class="glass-card p-2 flex-grow-1 d-flex flex-column">
+              <div class="card-header-clean d-flex align-items-center justify-content-between mb-1 pb-1">
+                <div class="d-flex align-items-center gap-1">
+                  <div class="header-icon-box bg-pink-soft text-pink">
+                    <i class="bi bi-stars"></i>
+                  </div>
+                  <span class="header-title">Catálogo de Comandos (13)</span>
+                </div>
+                <span class="badge-soft badge-purple">Clic para probar</span>
+              </div>
+              <div id="voz-int-catalog-grid" class="voz-cat-grid flex-grow-1"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- -------------------------------------------------------------------
          VISTA 2: MONITOREO (TARJETA SUPERIOR FIJA + TABLA CON SCROLL INTERNO)
          ------------------------------------------------------------------- -->
     <div id="view-monitoreo" class="app-view d-none">
@@ -2307,6 +2869,6 @@
   </script>
 
   <!-- Scripts Modulares ES6 -->
-  <script type="module" src="./js/app.js?v=10.3"></script>
+  <script type="module" src="./js/app.js?v=11.0"></script>
 </body>
 </html>
