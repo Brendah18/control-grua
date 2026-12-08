@@ -30,6 +30,10 @@ export class ExcavatorCvController {
     this.onSendCommand = onSendCommand;
     this.onLocalMirror = typeof onLocalMirror === "function" ? onLocalMirror : null;
     this._lastMirroredCmd = null;
+    this._lastCvMirrorKeepAliveTs = 0;
+    this._cvPreviewCandidate = null;
+    this._cvPreviewSinceMs = 0;
+    this._cvPreviewActive = "DETENER";
     this.el = {
       video: document.getElementById("cv-int-video"),
       canvas: document.getElementById("cv-int-canvas"),
@@ -124,6 +128,12 @@ export class ExcavatorCvController {
       window.cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this._cvPreviewCandidate = null;
+    this._cvPreviewSinceMs = 0;
+    if (this._cvPreviewActive !== "DETENER") {
+      this._cvPreviewActive = "DETENER";
+      this.onLocalMirror?.({ source: "cv", codigo: "DETENER", durationMs: 0, origen: "CV-STOP", isLocal: true });
+    }
     const wasRunning = this.camera.isRunning();
     const hadActive = this.controller.armed || (this.controller.ultimoComandoEnviado && this.controller.ultimoComandoEnviado !== "DETENER");
     if (wasRunning) {
@@ -203,6 +213,9 @@ export class ExcavatorCvController {
     this.el.btnModeReal?.addEventListener("click", () => this.controller.setMode("REMOTE"));
     this.el.btnArm?.addEventListener("click", () => this.controller.setArmed(!this.controller.armed));
     this.el.btnPriorityStop?.addEventListener("click", () => {
+      this._cvPreviewCandidate = null;
+      this._cvPreviewActive = "DETENER";
+      this.onLocalMirror?.({ source: "cv", codigo: "DETENER", durationMs: 0, origen: "PRIORIDAD-DETENER", isLocal: true });
       this.controller.requestPriorityStop("Botón DETENER prioritario (Visión CV)");
       this.refreshCoach();
     });
@@ -322,6 +335,7 @@ export class ExcavatorCvController {
               snap
             );
             this.renderLatchAndProgress(snap);
+            this.syncTwinFromCv(snap, nowMs, evalResult);
             this.refreshCoach(evalResult, snap);
 
             this.fpsSamples.push(nowMs);
@@ -399,15 +413,84 @@ export class ExcavatorCvController {
         : "badge bg-info text-dark rounded-pill";
     }
     this.renderLatchAndProgress(snap);
+    this.syncTwinFromCv(snap, performance.now());
+  }
+
+  syncTwinFromCv(snap, nowTs = performance.now(), evalResult = null) {
     const curCmd = snap?.ultimoComandoEnviado || null;
-    if (curCmd && curCmd !== this._lastMirroredCmd) {
-      this._lastMirroredCmd = curCmd;
-      this.onLocalMirror?.({
-        source: "cv",
-        codigo: curCmd,
-        durationMs: curCmd === "DETENER" ? 0 : 1400,
-        isLocal: snap.mode !== "REAL",
-      });
+    const isLocalCv = snap?.mode !== "REMOTE";
+    const isContinuous = (c) =>
+      c === "ADELANTE" ||
+      c === "ATRAS" ||
+      c === "GIRAR_IZQUIERDA" ||
+      c === "GIRAR_DERECHA" ||
+      c === "MOVER_IZQUIERDA" ||
+      c === "MOVER_DERECHA" ||
+      c === "SUBIR_BRAZO" ||
+      c === "BAJAR_BRAZO";
+
+    if (snap?.armed) {
+      this._cvPreviewActive = "DETENER";
+      this._cvPreviewCandidate = null;
+      if (curCmd && curCmd !== this._lastMirroredCmd) {
+        this._lastMirroredCmd = curCmd;
+        this._lastCvMirrorKeepAliveTs = nowTs;
+        // En REMOTE, app.js executeCvCommand() ya espejea el primer disparo (evita doble toggle en LUZ_LED)
+        if (isLocalCv) {
+          this.onLocalMirror?.({
+            source: "cv",
+            codigo: curCmd,
+            durationMs: curCmd === "DETENER" ? 0 : 1200,
+            origen: "CV-LOCAL",
+            isLocal: true,
+          });
+        }
+      } else if (isContinuous(curCmd) && nowTs - this._lastCvMirrorKeepAliveTs >= 450) {
+        this._lastCvMirrorKeepAliveTs = nowTs;
+        this.onLocalMirror?.({
+          source: "cv",
+          codigo: curCmd,
+          durationMs: 900,
+          origen: isLocalCv ? "CV-LOCAL" : "CV-GESTOS",
+          isLocal: isLocalCv,
+          isKeepAlive: true,
+        });
+      }
+      return;
+    }
+
+    // En PRÁCTICA LOCAL (0 tráfico a AWS), previsualizar en vivo en el Gemelo 3D al sostener un gesto
+    if (isLocalCv && evalResult) {
+      const detCmd = evalResult.command || null;
+      if (!detCmd || detCmd === "DETENER") {
+        this._cvPreviewCandidate = null;
+        this._cvPreviewSinceMs = 0;
+        if (this._cvPreviewActive !== "DETENER") {
+          this._cvPreviewActive = "DETENER";
+          this.onLocalMirror?.({ source: "cv", codigo: "DETENER", durationMs: 0, origen: "CV-LOCAL", isLocal: true });
+        }
+      } else {
+        if (this._cvPreviewCandidate !== detCmd) {
+          this._cvPreviewCandidate = detCmd;
+          this._cvPreviewSinceMs = nowTs;
+        }
+        const needMs = Number(snap?.stableConfirmMs || 800);
+        if (nowTs - this._cvPreviewSinceMs >= needMs) {
+          const isNew = this._cvPreviewActive !== detCmd;
+          if (isNew || (isContinuous(detCmd) && nowTs - this._lastCvMirrorKeepAliveTs >= 450)) {
+            this._cvPreviewActive = detCmd;
+            this._lastCvMirrorKeepAliveTs = nowTs;
+            this.onLocalMirror?.({
+              source: "cv",
+              codigo: detCmd,
+              durationMs: isContinuous(detCmd) ? 900 : 800,
+              origen: "CV-LOCAL",
+              isLocal: true,
+              isKeepAlive: !isNew,
+            });
+          }
+        }
+      }
     }
   }
 

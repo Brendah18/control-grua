@@ -46,6 +46,8 @@ export class ExcavatorVoiceController {
     this.onSendCommand = onSendCommand;
     this.getAuthToken = typeof getAuthToken === "function" ? getAuthToken : () => "";
     this.onLocalMirror = typeof onLocalMirror === "function" ? onLocalMirror : null;
+    this._lastMirroredVoiceCmd = "DETENER";
+    this._lastMirroredHttpAt = null;
     this.isViewVisible = false;
     this.isInterpreting = false;
     this.userSelectedProvider = false;
@@ -617,14 +619,27 @@ export class ExcavatorVoiceController {
 
   async handleConfirmProposal() {
     try {
+      const st = this.controller.getState();
+      // En modo SIMULACIÓN LOCAL (0 tráfico a AWS), habilitar automáticamente al confirmar una propuesta
+      // para que el usuario pueda probar voz/frases y ver moverse el Gemelo 3D sin trabas.
+      // En modo ENVÍO REAL sigue exigiendo armar explícitamente con "Habilitar envío".
+      if (st.mode === "LOCAL" && !st.armed) {
+        this.controller.setArmed(true);
+      }
       const res = await this.controller.confirmProposal();
       if (res && res.accepted && res.codigo) {
-        this.onLocalMirror?.({
-          source: "voz",
-          codigo: res.codigo,
-          durationMs: res.duracion_ms || 1500,
-          isLocal: Boolean(res.simulated),
-        });
+        this._lastMirroredVoiceCmd = res.codigo;
+        this._lastMirroredHttpAt = res.timestamp || Date.now();
+        // En modo REAL, app.js executeVoiceCommand() ya espejea con httpStatus/latencia (evita doble toggle en LUZ_LED)
+        if (res.simulated) {
+          this.onLocalMirror?.({
+            source: "voz",
+            codigo: res.codigo,
+            durationMs: res.codigo === "DETENER" ? 0 : (res.duracion_ms || 1500),
+            origen: "VOZ-LOCAL",
+            isLocal: true,
+          });
+        }
       }
     } catch (err) {
       this.log(err.message || "No se pudo confirmar la propuesta.", "error");
@@ -636,11 +651,13 @@ export class ExcavatorVoiceController {
       this.audioManager.cancelRecording();
     }
     const res = await this.controller.triggerEmergencyStop(reason);
+    this._lastMirroredVoiceCmd = "DETENER";
     this.onLocalMirror?.({
       source: "voz",
       codigo: "DETENER",
       durationMs: 0,
-      isLocal: Boolean(res?.simulated),
+      origen: "PRIORIDAD-DETENER",
+      isLocal: Boolean(res?.simulated ?? true),
     });
   }
 
@@ -763,15 +780,29 @@ export class ExcavatorVoiceController {
     }
 
     if (this.el.btnConfirm) {
-      this.el.btnConfirm.disabled = !prop || !state.armed || state.inFlight;
+      const canConfirmInLocal = state.mode === "LOCAL" && Boolean(prop) && !state.inFlight;
+      const canConfirmInReal = state.mode === "REAL" && Boolean(prop) && state.armed && !state.inFlight;
+      this.el.btnConfirm.disabled = !(canConfirmInLocal || canConfirmInReal);
       this.el.btnConfirm.title = !prop
         ? "Primero graba o prueba una instrucción"
-        : !state.armed
-          ? "Pulsa «Habilitar envío» antes de confirmar"
-          : "Confirmar y enviar comando";
+        : state.mode === "REAL" && !state.armed
+          ? "En ENVÍO REAL pulsa «Habilitar envío» antes de confirmar"
+          : "Confirmar y ejecutar en el Gemelo 3D / excavadora";
     }
     if (this.el.btnDiscard) {
       this.el.btnDiscard.disabled = !prop;
+    }
+
+    // Sincronizar automáticamente el retorno a DETENER en el Gemelo 3D cuando termina la duración acotada en Voz IA
+    if (state.activeCommand === "DETENER" && this._lastMirroredVoiceCmd !== "DETENER") {
+      this._lastMirroredVoiceCmd = "DETENER";
+      this.onLocalMirror?.({
+        source: "voz",
+        codigo: "DETENER",
+        durationMs: 0,
+        origen: state.mode === "LOCAL" ? "VOZ-LOCAL-FIN" : "VOZ-IA-FIN",
+        isLocal: state.mode === "LOCAL",
+      });
     }
 
     // 6. Última aceptación HTTP

@@ -37,6 +37,10 @@ export class ExcavatorSensorsController {
     this.onSendCommand = onSendCommand;
     this.onLocalMirror = typeof onLocalMirror === "function" ? onLocalMirror : null;
     this._lastMirroredSeq = -1;
+    this._lastKeepAliveMirrorTs = 0;
+    this._previewCandidateCmd = null;
+    this._previewCandidateSinceMs = 0;
+    this._previewActiveCmd = "DETENER";
     this.maxLogs = SAFETY_DEFAULTS.MAX_CONSOLE_LOGS;
     this.isViewVisible = false;
     this.latestOrientationRaw = null;
@@ -204,6 +208,12 @@ export class ExcavatorSensorsController {
 
   deactivateSafely(reason = "Salida de Sensores") {
     this.stopDesktopSimulator();
+    this._previewCandidateCmd = null;
+    this._previewCandidateSinceMs = 0;
+    if (this._previewActiveCmd !== "DETENER") {
+      this._previewActiveCmd = "DETENER";
+      this.onLocalMirror?.({ source: "sensores", codigo: "DETENER", durationMs: 0, origen: "SENSORES-STOP", isLocal: true });
+    }
     const wasActive = this.sensorManager.active;
     const hadControl = this.controller.armed || (this.controller.activeCommand && this.controller.activeCommand !== "DETENER");
     if (wasActive) {
@@ -285,7 +295,74 @@ export class ExcavatorSensorsController {
     const oriEval = this.orientationEngine.evaluate(sample);
     this.renderOrientation(oriEval);
     this.controller.processOrientation(oriEval, sample.timestampMs);
-    this.renderConfirmAndGrid(this.controller.getSnapshot(), oriEval.command);
+    const snap = this.controller.getSnapshot();
+    this.renderConfirmAndGrid(snap, oriEval.command);
+
+    // Sincronización continua del Gemelo 3D mientras sostienes cualquier movimiento del giroscopio
+    const nowTs = sample.timestampMs || performance.now();
+    const isContinuous = (c) =>
+      c === "ADELANTE" ||
+      c === "ATRAS" ||
+      c === "GIRAR_IZQUIERDA" ||
+      c === "GIRAR_DERECHA" ||
+      c === "MOVER_IZQUIERDA" ||
+      c === "MOVER_DERECHA" ||
+      c === "SUBIR_BRAZO" ||
+      c === "BAJAR_BRAZO";
+
+    if (snap.armed) {
+      this._previewActiveCmd = "DETENER";
+      this._previewCandidateCmd = null;
+      const act = snap.activeCommand;
+      if (isContinuous(act) && nowTs - this._lastKeepAliveMirrorTs >= 420) {
+        this._lastKeepAliveMirrorTs = nowTs;
+        this.onLocalMirror?.({
+          source: "sensores",
+          codigo: act,
+          durationMs: 900,
+          isLocal: snap.mode !== "REMOTE",
+          isKeepAlive: true,
+        });
+      }
+    } else if (snap.mode === "LOCAL") {
+      // En MODO LOCAL (0 tráfico a AWS), previsualizar en el Gemelo 3D cualquier inclinación/rotación estable
+      // aunque el usuario aún no haya pulsado "Armar" (en ENVÍO REAL sigue estrictamente bloqueado si está DESARMADO).
+      if (oriEval.isNeutral || !oriEval.command || oriEval.command === "DETENER") {
+        this._previewCandidateCmd = null;
+        this._previewCandidateSinceMs = 0;
+        if (this._previewActiveCmd !== "DETENER") {
+          this._previewActiveCmd = "DETENER";
+          this.onLocalMirror?.({
+            source: "sensores",
+            codigo: "DETENER",
+            durationMs: 0,
+            origen: "SENSORES-LOCAL",
+            isLocal: true,
+          });
+        }
+      } else {
+        if (this._previewCandidateCmd !== oriEval.command) {
+          this._previewCandidateCmd = oriEval.command;
+          this._previewCandidateSinceMs = nowTs;
+        }
+        const heldMs = nowTs - this._previewCandidateSinceMs;
+        if (heldMs >= this.controller.stableConfirmMs) {
+          const isNew = this._previewActiveCmd !== oriEval.command;
+          if (isNew || nowTs - this._lastKeepAliveMirrorTs >= 420) {
+            this._previewActiveCmd = oriEval.command;
+            this._lastKeepAliveMirrorTs = nowTs;
+            this.onLocalMirror?.({
+              source: "sensores",
+              codigo: oriEval.command,
+              durationMs: 900,
+              origen: "SENSORES-LOCAL",
+              isLocal: true,
+              isKeepAlive: !isNew,
+            });
+          }
+        }
+      }
+    }
   }
 
   handleMotionSample(motion) {
@@ -303,10 +380,34 @@ export class ExcavatorSensorsController {
     }
     this.renderMotion(motion, shakeRes);
     this.controller.processShake(shakeRes, motion.timestampMs);
+    const snap = this.controller.getSnapshot();
     this.renderConfirmAndGrid(
-      this.controller.getSnapshot(),
+      snap,
       shakeRes.triggeredCommand || shakeRes.activeCommand
     );
+
+    // En MODO LOCAL (0 tráfico a AWS), reflejar también sacudidas verticales ↑/↓ en el Gemelo 3D
+    if (!snap.armed && snap.mode === "LOCAL") {
+      if (shakeRes.triggeredCommand) {
+        this._previewActiveCmd = shakeRes.triggeredCommand;
+        this.onLocalMirror?.({
+          source: "sensores",
+          codigo: shakeRes.triggeredCommand,
+          durationMs: 850,
+          origen: "SENSORES-LOCAL",
+          isLocal: true,
+        });
+      } else if (shakeRes.pulseJustEnded && this._previewActiveCmd !== "DETENER") {
+        this._previewActiveCmd = "DETENER";
+        this.onLocalMirror?.({
+          source: "sensores",
+          codigo: "DETENER",
+          durationMs: 0,
+          origen: "SENSORES-LOCAL",
+          isLocal: true,
+        });
+      }
+    }
   }
 
   calibrateCurrent() {
@@ -421,6 +522,9 @@ export class ExcavatorSensorsController {
     this.el.btnStop?.addEventListener("click", () => {
       this.stopDesktopSimulator();
       this.autoCalibratedHardware = false;
+      this._previewCandidateCmd = null;
+      this._previewActiveCmd = "DETENER";
+      this.onLocalMirror?.({ source: "sensores", codigo: "DETENER", durationMs: 0, origen: "SENSORES-STOP", isLocal: true });
       this.sensorManager.stop("Sensores desactivados");
       this.orientationEngine.resetFilter();
       this.shakeEngine.reset();
@@ -500,6 +604,9 @@ export class ExcavatorSensorsController {
     // DETENER prioritario (0 ms)
     this.el.btnPriorityStop?.addEventListener("click", () => {
       this.shakeEngine.reset();
+      this._previewCandidateCmd = null;
+      this._previewActiveCmd = "DETENER";
+      this.onLocalMirror?.({ source: "sensores", codigo: "DETENER", durationMs: 0, origen: "PRIORIDAD-DETENER", isLocal: true });
       this.controller.requestPriorityStop("Botón DETENER prioritario (Sensores)");
     });
 
@@ -796,19 +903,24 @@ export class ExcavatorSensorsController {
       if (this.el.stageRequestedDetail) this.el.stageRequestedDetail.textContent = `${snap.lastRequested.mode} · Seq #${snap.lastRequested.seq}`;
       if (snap.lastRequested.seq !== this._lastMirroredSeq) {
         this._lastMirroredSeq = snap.lastRequested.seq;
-        const cmdName = snap.lastRequested.nombre;
-        const dur =
-          cmdName === "DETENER"
-            ? 0
-            : cmdName === "SUBIR_BRAZO" || cmdName === "BAJAR_BRAZO"
-              ? 850
-              : 2800;
-        this.onLocalMirror?.({
-          source: "sensores",
-          codigo: cmdName,
-          durationMs: dur,
-          isLocal: !isRemote,
-        });
+        // En modo REMOTE, app.js executeSensorCommand() ya espejea el comando con httpStatus/origen
+        // (evitando doble alternancia en LUZ_LED / CONTROL_REMOTO). En LOCAL lo espejeamos aquí.
+        if (!isRemote) {
+          const cmdName = snap.lastRequested.nombre;
+          const dur =
+            cmdName === "DETENER"
+              ? 0
+              : cmdName === "SUBIR_BRAZO" || cmdName === "BAJAR_BRAZO"
+                ? 850
+                : 1200;
+          this.onLocalMirror?.({
+            source: "sensores",
+            codigo: cmdName,
+            durationMs: dur,
+            origen: "SENSORES-LOCAL",
+            isLocal: true,
+          });
+        }
       }
     }
     if (snap.lastHttpResult) {

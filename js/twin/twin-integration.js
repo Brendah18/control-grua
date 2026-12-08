@@ -281,6 +281,7 @@ export class ExcavatorTwinController {
       window.requestAnimationFrame(() => {
         this.viewer?.resize();
         window.setTimeout(() => this.viewer?.resize(), 90);
+        window.setTimeout(() => this.viewer?.resize(), 260);
       });
     }
   }
@@ -338,13 +339,16 @@ export class ExcavatorTwinController {
     httpStatus = null,
     latencyMs = 0,
     isLocal = true,
+    isKeepAlive = false,
   } = {}) {
     const cleanCmd = String(codigo || "DETENER").trim().toUpperCase().replace(/\s+/g, "_");
     if (source in INPUT_SOURCES) {
       this.arbiter.activeSource = source;
       this.arbiter.lastSource = source;
       this.arbiter.lastCommand = cleanCmd;
-      this.renderArbiterState(this.arbiter.getState());
+      if (!isKeepAlive) {
+        this.renderArbiterState(this.arbiter.getState());
+      }
     }
 
     if (httpStatus !== null) {
@@ -356,16 +360,35 @@ export class ExcavatorTwinController {
       });
     }
 
-    // Animar el 3D inmediatamente cuando sea local o cuando no haya WSS conectado (feedback claro)
+    // Asegurar que el visor 3D esté montado y corriendo cuando llega un movimiento de cualquiera de los 4 controles
+    if (this.isViewVisible) {
+      if (!this.viewer) this.ensureViewerReady();
+      this.viewer?.start();
+    }
+
+    // Animar el Gemelo 3D de forma inmediata y confiable en los 4 controles
+    // (en local, en DEMO, en CV/Sensores/Voz ya confirmados, o cuando no hay WSS en línea)
     const st = this.arbiter.getState();
-    if (isLocal || st.mode === "DEMO" || !st.wsOnline || cleanCmd === "DETENER" || cleanCmd === "LUZ_LED") {
+    const shouldAnimate =
+      isLocal ||
+      source === "sensores" ||
+      source === "voz" ||
+      source === "cv" ||
+      st.mode === "DEMO" ||
+      !st.wsOnline ||
+      cleanCmd === "DETENER" ||
+      cleanCmd === "LUZ_LED";
+
+    if (shouldAnimate) {
       if (cleanCmd === "DETENER" || cleanCmd === "STOP") {
         this.kinematics.emergencyStop();
       } else {
         this.kinematics.applyCommand(cleanCmd, { durationMs, origen });
       }
-      this.showActionBanner(cleanCmd, Math.max(durationMs || 950, 1100));
-      this.viewer?.triggerCommandSparkles(cleanCmd);
+      this.showActionBanner(cleanCmd, cleanCmd === "DETENER" ? 0 : Math.max(durationMs || 950, 1100));
+      if (!isKeepAlive) {
+        this.viewer?.triggerCommandSparkles(cleanCmd);
+      }
       if (this.isViewVisible) this.viewer?.applyPoseNow();
     }
   }
@@ -376,7 +399,22 @@ export class ExcavatorTwinController {
 
   handleValidatedWsCommand(ev) {
     const st = this.arbiter.getState();
-    if (st.mode === "REAL" || ev.origen?.startsWith("DEMO") || ev.origen?.startsWith("WSS")) {
+    const orig = String(ev.origen || "").toUpperCase();
+    const fromKnownChannel =
+      st.mode === "REAL" ||
+      orig.startsWith("DEMO") ||
+      orig.startsWith("WSS") ||
+      orig.startsWith("SENSORES") ||
+      orig.startsWith("VOZ") ||
+      orig.startsWith("CV") ||
+      orig.startsWith("WEB") ||
+      orig.startsWith("PRIORIDAD");
+
+    if (fromKnownChannel) {
+      if (this.isViewVisible) {
+        if (!this.viewer) this.ensureViewerReady();
+        this.viewer?.start();
+      }
       if (ev.evento === "VELOCIDAD_ACTUALIZADA" && Number.isFinite(ev.velocidad)) {
         this.kinematics.highSpeed = ev.velocidad >= 85;
       } else if (ev.comando) {
@@ -384,7 +422,7 @@ export class ExcavatorTwinController {
           durationMs: ev.duracionMs,
           origen: ev.origen,
         });
-        this.showActionBanner(ev.comando, Math.max(ev.duracionMs || 950, 1100));
+        this.showActionBanner(ev.comando, ev.comando === "DETENER" ? 0 : Math.max(ev.duracionMs || 950, 1100));
         this.viewer?.triggerCommandSparkles(ev.comando);
         if (this.isViewVisible) this.viewer?.applyPoseNow();
       }
