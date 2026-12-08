@@ -12,7 +12,7 @@ import { IoTWebSocketClient, destelloVisualControl, limpiarDestellosVisuales } f
 import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=11.0";
-import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=10.0";
+import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=11.0";
 import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.2";
 import { ExcavatorTwinController } from "./twin/twin-integration.js?v=2.1";
 

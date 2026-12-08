@@ -18,7 +18,7 @@
  *      CommandController suspenda la orientación y exija postura neutral antes de rearmar.
  */
 
-import { SENSOR_DEFAULTS } from "./config.js";
+import { SENSOR_DEFAULTS } from "./config.js?v=11.0";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -29,6 +29,8 @@ export class ShakeEngine {
     this.config = {
       thresholdMs2: SENSOR_DEFAULTS.SHAKE_THRESHOLD_MS2,
       brakeRatio: SENSOR_DEFAULTS.SHAKE_BRAKE_RATIO,
+      verticalDominance: SENSOR_DEFAULTS.SHAKE_VERTICAL_DOMINANCE,
+      maxRotRateDps: SENSOR_DEFAULTS.SHAKE_MAX_ROT_RATE_DPS,
       windowMinMs: SENSOR_DEFAULTS.SHAKE_WINDOW_MIN_MS,
       windowMaxMs: SENSOR_DEFAULTS.SHAKE_WINDOW_MAX_MS,
       lockoutMs: SENSOR_DEFAULTS.SHAKE_LOCKOUT_MS,
@@ -41,7 +43,7 @@ export class ShakeEngine {
 
   updateConfig(partial = {}) {
     if (Number.isFinite(partial.thresholdMs2)) {
-      this.config.thresholdMs2 = clamp(partial.thresholdMs2, 2.5, 14.0);
+      this.config.thresholdMs2 = clamp(partial.thresholdMs2, 3.0, 14.0);
     }
     if (Number.isFinite(partial.windowMinMs)) {
       this.config.windowMinMs = clamp(partial.windowMinMs, 40, 250);
@@ -50,7 +52,7 @@ export class ShakeEngine {
       this.config.windowMaxMs = clamp(partial.windowMaxMs, this.config.windowMinMs + 50, 600);
     }
     if (Number.isFinite(partial.lockoutMs)) {
-      this.config.lockoutMs = clamp(partial.lockoutMs, 300, 2000);
+      this.config.lockoutMs = clamp(partial.lockoutMs, 400, 3000);
     }
     if (Number.isFinite(partial.pulseDurationMs)) {
       this.config.pulseDurationMs = clamp(partial.pulseDurationMs, 200, 1500);
@@ -148,9 +150,15 @@ export class ShakeEngine {
       }
     }
 
-    // 2. Estado IDLE: buscar inicio de Fase 1 (impulso vertical >= thresholdMs2)
+    // 2. Estado IDLE: buscar inicio de Fase 1 (impulso vertical FIRME y dominante, no inclinación)
     if (this.state === "IDLE") {
-      if (worldZ >= cfg.thresholdMs2) {
+      const horizMag = Number.isFinite(Number(sample?.horizMag)) ? Math.abs(Number(sample.horizMag)) : 0;
+      const rotRateMax = Number.isFinite(Number(sample?.rotRateMax)) ? Math.abs(Number(sample.rotRateMax)) : 0;
+      const isPureVertical =
+        Math.abs(worldZ) >= horizMag * cfg.verticalDominance &&
+        rotRateMax <= cfg.maxRotRateDps;
+
+      if (isPureVertical && worldZ >= cfg.thresholdMs2) {
         this.state = "PHASE1_UP";
         this.phase1StartMs = ts;
         this.phase1PeakMs2 = worldZ;
@@ -165,7 +173,7 @@ export class ShakeEngine {
         };
       }
 
-      if (worldZ <= -cfg.thresholdMs2) {
+      if (isPureVertical && worldZ <= -cfg.thresholdMs2) {
         this.state = "PHASE1_DOWN";
         this.phase1StartMs = ts;
         this.phase1PeakMs2 = worldZ;

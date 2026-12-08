@@ -46,10 +46,10 @@ export const ENDPOINTS = Object.freeze({
 export const OFFICIAL_CATALOG = Object.freeze([
   Object.freeze({ id_comando: 1,  codigo: 1,  nombre: "ADELANTE",          etiqueta: "01 · ADELANTE",          fuente: "ORIENTACION", eje: "beta-" }),
   Object.freeze({ id_comando: 2,  codigo: 2,  nombre: "ATRAS",             etiqueta: "02 · ATRÁS",             fuente: "ORIENTACION", eje: "beta+" }),
-  Object.freeze({ id_comando: 3,  codigo: 3,  nombre: "GIRAR_IZQUIERDA",   etiqueta: "03 · GIRAR IZQUIERDA",   fuente: "ORIENTACION", eje: "gamma-" }),
-  Object.freeze({ id_comando: 4,  codigo: 4,  nombre: "GIRAR_DERECHA",     etiqueta: "04 · GIRAR DERECHA",     fuente: "ORIENTACION", eje: "gamma+" }),
-  Object.freeze({ id_comando: 5,  codigo: 5,  nombre: "MOVER_IZQUIERDA",   etiqueta: "05 · CABINA IZQUIERDA",  fuente: "ORIENTACION", eje: "alpha+" }),
-  Object.freeze({ id_comando: 6,  codigo: 6,  nombre: "MOVER_DERECHA",     etiqueta: "06 · CABINA DERECHA",    fuente: "ORIENTACION", eje: "alpha-" }),
+  Object.freeze({ id_comando: 3,  codigo: 3,  nombre: "GIRAR_IZQUIERDA",   etiqueta: "03 · CABINA IZQUIERDA",  fuente: "ORIENTACION", eje: "alpha+" }),
+  Object.freeze({ id_comando: 4,  codigo: 4,  nombre: "GIRAR_DERECHA",     etiqueta: "04 · CABINA DERECHA",    fuente: "ORIENTACION", eje: "alpha-" }),
+  Object.freeze({ id_comando: 5,  codigo: 5,  nombre: "MOVER_IZQUIERDA",   etiqueta: "05 · ORUGAS IZQUIERDA",  fuente: "ORIENTACION", eje: "gamma-" }),
+  Object.freeze({ id_comando: 6,  codigo: 6,  nombre: "MOVER_DERECHA",     etiqueta: "06 · ORUGAS DERECHA",    fuente: "ORIENTACION", eje: "gamma+" }),
   Object.freeze({ id_comando: 7,  codigo: 7,  nombre: "SUBIR_BRAZO",       etiqueta: "07 · SUBIR PALA/BRAZO",  fuente: "SACUDIDA",    eje: "worldZ+" }),
   Object.freeze({ id_comando: 8,  codigo: 8,  nombre: "BAJAR_BRAZO",       etiqueta: "08 · BAJAR PALA/BRAZO",  fuente: "SACUDIDA",    eje: "worldZ-" }),
   Object.freeze({ id_comando: 9,  codigo: 9,  nombre: "LUZ_LED",           etiqueta: "09 · LUZ / LED",         fuente: "BOTON",       eje: "manual" }),
@@ -80,34 +80,38 @@ export const KNOWN_WS_EVENTS = Object.freeze([
  * Nota: `origen` en EjecutarMovimientoRequest tiene max_length = 30 en app/models/schemas.py.
  */
 export const SENSOR_DEFAULTS = Object.freeze({
-  // Orientación ultra tranquila y poco sensible (evita disparos por temblor o movimientos ajenos)
-  TRACK_DEADZONE_DEG: 24,       // Orugas (beta / gamma) zona muerta amplia 24°
-  TRACK_EXIT_DEG: 14,           // Histéresis salida orugas (súper estable sin parpadeos)
-  CABIN_DEADZONE_DEG: 30,       // Cabina (alpha circular) zona muerta amplia 30°
-  CABIN_EXIT_DEG: 18,           // Histéresis salida cabina
-  ORIENTATION_EMA_ALPHA: 0.18,  // Filtro EMA suave contra vibraciones de la mano
-  CONFLICT_MARGIN_DEG: 10,      // Conflicto solo cuando beta y gamma compiten fuerte a la vez
+  // Orientación ULTRA TRANQUILA y sin sensibilidad excesiva (matriz 3D sin bloqueo de cardán)
+  TRACK_DEADZONE_DEG: 32,       // Orugas (beta / gamma) zona muerta amplia 32°
+  TRACK_EXIT_DEG: 20,           // Histéresis amplia de 12° (cero parpadeos al borde)
+  CABIN_DEADZONE_DEG: 38,       // Cabina (alpha) zona muerta amplia 38°
+  CABIN_EXIT_DEG: 24,           // Histéresis amplia de 14°
+  ORIENTATION_EMA_ALPHA: 0.12,  // Filtro EMA muy suave contra temblor de mano
+  ORIENTATION_MAX_STEP_DEG: 18, // Rechazo de saltos/picos magnéticos de 1 cuadro
+  ORIENTATION_DISPLAY_FLOOR_DEG: 1.5, // Piso de silencio visual para mantener 0° en reposo
+  CONFLICT_MARGIN_DEG: 8,       // Conflicto solo cuando dos ejes compiten fuerte a la vez
   INVERT_BETA: false,           // Verificación de signos en teléfono real
   INVERT_GAMMA: false,
   INVERT_ALPHA: false,
 
-  // Sacudida vertical confiable en Android e iOS (sin dobles disparos)
-  SHAKE_THRESHOLD_MS2: 4.5,     // Detectable tanto con aceleración lineal como con LPF gravedad
-  SHAKE_BRAKE_RATIO: 0.3,       // Frenado opuesto natural (~1.35 m/s²)
-  SHAKE_WINDOW_MIN_MS: 60,      // Ventana natural de frenado 60–420 ms
-  SHAKE_WINDOW_MAX_MS: 420,
-  SHAKE_LOCKOUT_MS: 1400,       // Bloqueo amplio 1400 ms (evita doble conteo sin bloquear inclinaciones)
-  SHAKE_PULSE_MS: 700,          // Pulso simulado claro 700 ms antes de DETENER
-  GRAVITY_LPF_ALPHA: 0.85,      // Filtro pasa-bajas para estimar gravedad
+  // Sacudida vertical FIRME e intencional (inmune a inclinaciones normales del teléfono)
+  SHAKE_THRESHOLD_MS2: 7.5,     // Requiere sacudida vertical real hacia arriba/abajo (nunca por inclinar)
+  SHAKE_BRAKE_RATIO: 0.45,      // Frenado opuesto claro (~3.4 m/s²)
+  SHAKE_VERTICAL_DOMINANCE: 1.25, // |worldZ| debe dominar sobre aceleración horizontal
+  SHAKE_MAX_ROT_RATE_DPS: 260,  // Rechaza giros bruscos de muñeca que no son sacudida vertical
+  SHAKE_WINDOW_MIN_MS: 65,      // Ventana natural de frenado 65–380 ms
+  SHAKE_WINDOW_MAX_MS: 380,
+  SHAKE_LOCKOUT_MS: 1800,       // Bloqueo amplio 1800 ms (cero doble conteo)
+  SHAKE_PULSE_MS: 700,          // Pulso claro 700 ms antes de DETENER
+  GRAVITY_LPF_ALPHA: 0.88,      // Respaldo LPF solo si no hay orientación válida
 });
 
 export const SAFETY_DEFAULTS = Object.freeze({
   ORIGIN_TAG: "SENSORES-5.2",
   ORIGIN_STOP_TAG: "PRIORIDAD-DETENER",
-  STABLE_CONFIRM_MS: 600,       // Sostener inclinación 600 ms para confirmar (cero disparos ajenos)
-  NEUTRAL_STOP_DEBOUNCE_MS: 400,// Estabilidad en neutral 400 ms antes de enviar DETENER
-  MIN_DISPATCH_GAP_MS: 1000,    // Ritmo tranquilo en WSS (máx. ~1 comando/seg; STOP botón = 0 ms)
-  SENSOR_STALE_MS: 900,         // Ausencia de lecturas > 900 ms => STOP
+  STABLE_CONFIRM_MS: 750,       // Sostener inclinación clara 750 ms para confirmar (cero disparos accidentales)
+  NEUTRAL_STOP_DEBOUNCE_MS: 450,// Estabilidad en neutral 450 ms antes de enviar DETENER
+  MIN_DISPATCH_GAP_MS: 1200,    // Ritmo calmado (máx. 1 comando cada 1.2 s; STOP botón = 0 ms)
+  SENSOR_STALE_MS: 1100,        // Ausencia de lecturas > 1100 ms => STOP
   FETCH_TIMEOUT_MS: 8000,
   HEALTH_POLL_INTERVAL_MS: 12000,
   WS_INITIAL_RECONNECT_MS: 1500,

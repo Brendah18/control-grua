@@ -10,11 +10,11 @@
  * - Desarma, retira listeners y solicita DETENER al cambiar de pestaña, ocultar pantalla o cerrar sesión.
  */
 
-import { SAFETY_DEFAULTS } from "./config.js";
-import { SensorManager } from "./sensor-manager.js";
-import { OrientationEngine, SENSOR_MOVEMENT_CARDS } from "./orientation-engine.js";
-import { ShakeEngine } from "./shake-engine.js";
-import { CommandController } from "./command-controller.js";
+import { SAFETY_DEFAULTS } from "./config.js?v=11.0";
+import { SensorManager } from "./sensor-manager.js?v=11.0";
+import { OrientationEngine, SENSOR_MOVEMENT_CARDS } from "./orientation-engine.js?v=11.0";
+import { ShakeEngine } from "./shake-engine.js?v=11.0";
+import { CommandController } from "./command-controller.js?v=11.0";
 
 function formatClock(date = new Date()) {
   const hh = String(date.getHours()).padStart(2, "0");
@@ -269,7 +269,7 @@ export class ExcavatorSensorsController {
     if (
       sample.source === "hardware" &&
       !this.autoCalibratedHardware &&
-      performance.now() - this.hardwareStartTs >= 350 &&
+      performance.now() - this.hardwareStartTs >= 700 &&
       Number.isFinite(sample.alpha) &&
       Number.isFinite(sample.beta) &&
       Number.isFinite(sample.gamma)
@@ -278,7 +278,7 @@ export class ExcavatorSensorsController {
       if (calRes.ok) {
         this.autoCalibratedHardware = true;
         this.updateCalibrationStatus(calRes.calibration);
-        this.log("success", "Auto-calibración neutral inicial aplicada (0.0°, 0.0°, 0.0°).");
+        this.log("success", "Auto-calibración 3D neutral aplicada (0.0°, 0.0°, 0.0° sin salto de ángulo).");
       }
     }
 
@@ -294,6 +294,8 @@ export class ExcavatorSensorsController {
     }
     const shakeRes = this.shakeEngine.processSample({
       worldZ: motion.worldZ,
+      horizMag: motion.horizMag ?? 0,
+      rotRateMax: motion.rotRateMax ?? 0,
       timestampMs: motion.timestampMs,
     });
     if (shakeRes.pulseJustEnded && motion.source === "hardware") {
@@ -381,8 +383,10 @@ export class ExcavatorSensorsController {
     this.handleMotionSample({
       ax: 0,
       ay: 0,
-      az: sign * 6.8,
-      worldZ: sign * 6.8,
+      az: sign * 9.2,
+      worldZ: sign * 9.2,
+      horizMag: 0,
+      rotRateMax: 0,
       accelerationSource: "desktop-sim",
       timestampMs: baseTs,
       source: "desktop-sim",
@@ -393,8 +397,10 @@ export class ExcavatorSensorsController {
       this.handleMotionSample({
         ax: 0,
         ay: 0,
-        az: -sign * 3.4,
-        worldZ: -sign * 3.4,
+        az: -sign * 4.8,
+        worldZ: -sign * 4.8,
+        horizMag: 0,
+        rotRateMax: 0,
         accelerationSource: "desktop-sim",
         timestampMs: performance.now(),
         source: "desktop-sim",
@@ -445,6 +451,17 @@ export class ExcavatorSensorsController {
         e.preventDefault();
         if (e.pointerId !== undefined) {
           try { holdBtn.setPointerCapture?.(e.pointerId); } catch { /* noop */ }
+        }
+        // Auto-calibrar postura cómoda actual del teléfono al presionar el botón de habilitación
+        if (this.latestOrientationRaw && this.latestOrientationRaw.source === "hardware") {
+          const calRes = this.orientationEngine.calibrate(this.latestOrientationRaw);
+          if (calRes.ok) {
+            this.autoCalibratedHardware = true;
+            this.updateCalibrationStatus(calRes.calibration);
+            const reEval = this.orientationEngine.evaluate(this.latestOrientationRaw);
+            this.renderOrientation(reEval);
+            this.controller.processOrientation(reEval, performance.now());
+          }
         }
         this.controller.setHoldActive(true);
       };
@@ -575,22 +592,22 @@ export class ExcavatorSensorsController {
       this.orientationEngine.resetFilter();
       this.orientationEngine.calibrate({ alpha: 359, beta: 0, gamma: 0 });
       this.updateCalibrationStatus(this.orientationEngine.getCalibration());
-      this.simState = { alpha: 33, beta: 0, gamma: 0 };
-      if (this.el.simAlpha) this.el.simAlpha.value = "33";
-      if (this.el.simAlphaVal) this.el.simAlphaVal.textContent = "33°";
-      this.log("info", "[SIM LOCAL] Cruce circular 359°→33° (Δα = +34° sin salto).");
+      this.simState = { alpha: 42, beta: 0, gamma: 0 };
+      if (this.el.simAlpha) this.el.simAlpha.value = "42";
+      if (this.el.simAlphaVal) this.el.simAlphaVal.textContent = "42°";
+      this.log("info", "[SIM LOCAL] Cruce circular 359°→42° (Δα = +43° sin salto → Cabina Izq.).");
     });
 
     this.el.simBtnShakeUp?.addEventListener("click", () => this.injectSimulatedShake("UP"));
     this.el.simBtnShakeDown?.addEventListener("click", () => this.injectSimulatedShake("DOWN"));
     this.el.simBtnConflict?.addEventListener("click", () => {
       if (!this.ensureDesktopSimulatorLoop()) return;
-      this.simState = { alpha: 0, beta: -38, gamma: 38 };
-      if (this.el.simBeta) this.el.simBeta.value = "-38";
-      if (this.el.simGamma) this.el.simGamma.value = "38";
-      if (this.el.simBetaVal) this.el.simBetaVal.textContent = "-38°";
-      if (this.el.simGammaVal) this.el.simGammaVal.textContent = "38°";
-      this.log("warn", "[SIM LOCAL] Conflicto simultáneo β=-38° y γ=+38° → DETENER.");
+      this.simState = { alpha: 0, beta: -44, gamma: 44 };
+      if (this.el.simBeta) this.el.simBeta.value = "-44";
+      if (this.el.simGamma) this.el.simGamma.value = "44";
+      if (this.el.simBetaVal) this.el.simBetaVal.textContent = "-44°";
+      if (this.el.simGammaVal) this.el.simGammaVal.textContent = "44°";
+      this.log("warn", "[SIM LOCAL] Conflicto simultáneo β=-44° y γ=+44° → DETENER.");
     });
     this.el.simBtnStale?.addEventListener("click", () => {
       this.stopDesktopSimulator();
@@ -678,9 +695,11 @@ export class ExcavatorSensorsController {
         this.el.lblAccelSource.textContent =
           motion.accelerationSource === "linear"
             ? "Acel.: Lineal"
-            : motion.accelerationSource === "lpf-gravity-removed"
-              ? "Acel.: LPF"
-              : "Acel.: Sim";
+            : motion.accelerationSource === "imu-gravity-removed"
+              ? "Acel.: IMU sin grav."
+              : motion.accelerationSource === "lpf-gravity-removed"
+                ? "Acel.: LPF"
+                : "Acel.: Sim";
       }
       if (this.el.worldZNeedle) {
         const pct = clamp(50 + (motion.worldZ / 10) * 50, 3, 97);
@@ -777,10 +796,17 @@ export class ExcavatorSensorsController {
       if (this.el.stageRequestedDetail) this.el.stageRequestedDetail.textContent = `${snap.lastRequested.mode} · Seq #${snap.lastRequested.seq}`;
       if (snap.lastRequested.seq !== this._lastMirroredSeq) {
         this._lastMirroredSeq = snap.lastRequested.seq;
+        const cmdName = snap.lastRequested.nombre;
+        const dur =
+          cmdName === "DETENER"
+            ? 0
+            : cmdName === "SUBIR_BRAZO" || cmdName === "BAJAR_BRAZO"
+              ? 850
+              : 2800;
         this.onLocalMirror?.({
           source: "sensores",
-          codigo: snap.lastRequested.nombre,
-          durationMs: snap.lastRequested.nombre === "DETENER" ? 0 : 1000,
+          codigo: cmdName,
+          durationMs: dur,
           isLocal: !isRemote,
         });
       }

@@ -16,7 +16,7 @@
  * - Nunca afirma detención física: el futuro watchdog y temporización de motores van en hardware.
  */
 
-import { OFFICIAL_CATALOG, SAFETY_DEFAULTS } from "./config.js";
+import { OFFICIAL_CATALOG, SAFETY_DEFAULTS } from "./config.js?v=11.0";
 
 export class CommandController {
   /**

@@ -14,8 +14,12 @@
  * - NUNCA transmitir lecturas crudas por red.
  */
 
-import { SAFETY_DEFAULTS, SENSOR_DEFAULTS } from "./config.js";
-import { normalizeScreenTilt, projectLinearAccelToWorldZ } from "./orientation-engine.js";
+import { SAFETY_DEFAULTS, SENSOR_DEFAULTS } from "./config.js?v=11.0";
+import {
+  getWorldUpInDeviceFrame,
+  normalizeScreenTilt,
+  projectLinearAccelToWorldZ,
+} from "./orientation-engine.js?v=11.0";
 
 function getScreenOrientationAngle() {
   if (typeof window === "undefined") return 0;
@@ -54,9 +58,10 @@ export class SensorManager {
     // Última orientación válida cruda (sin normalizar pantalla) para proyección al eje vertical del mundo
     this.latestRawAngles = { alpha: 0, beta: 0, gamma: 0, valid: false };
 
-    // Estado del filtro pasa-bajas (LPF) para estimar gravedad cuando falta event.acceleration lineal
+    // Estado del filtro pasa-bajas (LPF) de respaldo y magnitud exacta de gravedad sin rezago por inclinación
     this.gravityEstimate = { x: 0, y: 0, z: 9.81, initialized: false };
-    this.accelerationSource = "none"; // "linear" | "lpf-gravity-removed" | "none"
+    this.gravityMag = 9.81;
+    this.accelerationSource = "none"; // "linear" | "imu-gravity-removed" | "lpf-gravity-removed" | "none"
     this.hasNonZeroLinear = false;
     this.accelSign = 1; // +1 estándar W3C/Android; -1 si iOS reporta gravedad invertida (-9.81)
 
@@ -132,6 +137,7 @@ export class SensorManager {
     this.lastMotionTs = startTs;
     this.staleNotified = false;
     this.gravityEstimate = { x: 0, y: 0, z: 9.81, initialized: false };
+    this.gravityMag = 9.81;
     this.latestRawAngles = { alpha: 0, beta: 0, gamma: 0, valid: false };
     this.hasNonZeroLinear = false;
     this.accelSign = 1;
@@ -269,13 +275,35 @@ export class SensorManager {
     }
     const incHasGravity = incValid && Math.hypot(inc.x, inc.y, inc.z) > 3.0;
 
+    let worldZ = 0;
+
     if (linValid && (this.hasNonZeroLinear || !incHasGravity)) {
       ax = lin.x * this.accelSign;
       ay = lin.y * this.accelSign;
       az = lin.z * this.accelSign;
       this.accelerationSource = "linear";
+      worldZ = projectLinearAccelToWorldZ(
+        { x: ax, y: ay, z: az },
+        this.latestRawAngles.valid ? this.latestRawAngles : { beta: 0, gamma: 0 }
+      );
+    } else if (incValid && this.latestRawAngles.valid) {
+      // Eliminación instantánea de gravedad usando la orientación IMU (CERO picos falsos al inclinar el teléfono)
+      const normInc = Math.hypot(inc.x, inc.y, inc.z);
+      if (Math.abs(normInc - 9.81) < 1.8) {
+        this.gravityMag = 0.96 * this.gravityMag + 0.04 * normInc;
+      }
+      const upDev = getWorldUpInDeviceFrame(this.latestRawAngles);
+      const gx = upDev.x * this.gravityMag * this.accelSign;
+      const gy = upDev.y * this.gravityMag * this.accelSign;
+      const gz = upDev.z * this.gravityMag * this.accelSign;
+      ax = (inc.x - gx) * this.accelSign;
+      ay = (inc.y - gy) * this.accelSign;
+      az = (inc.z - gz) * this.accelSign;
+      const projZ = projectLinearAccelToWorldZ(inc, this.latestRawAngles) * this.accelSign;
+      worldZ = projZ - this.gravityMag;
+      this.accelerationSource = "imu-gravity-removed";
     } else if (incValid) {
-      // Estimación validada de gravedad mediante filtro pasa-bajas de primer orden (LPF)
+      // Respaldo LPF solo si todavía no llega ninguna orientación válida
       if (!this.gravityEstimate.initialized) {
         this.gravityEstimate = { x: inc.x, y: inc.y, z: inc.z, initialized: true };
       } else {
@@ -287,25 +315,34 @@ export class SensorManager {
       ax = (inc.x - this.gravityEstimate.x) * this.accelSign;
       ay = (inc.y - this.gravityEstimate.y) * this.accelSign;
       az = (inc.z - this.gravityEstimate.z) * this.accelSign;
+      worldZ = projectLinearAccelToWorldZ({ x: ax, y: ay, z: az }, { beta: 0, gamma: 0 });
       this.accelerationSource = "lpf-gravity-removed";
     } else {
       return;
     }
 
+    const totalSq = ax * ax + ay * ay + az * az;
+    const horizMag = Math.sqrt(Math.max(0, totalSq - worldZ * worldZ));
+    const rr = event?.rotationRate;
+    const rotRateMax = rr
+      ? Math.max(
+          Number.isFinite(rr.alpha) ? Math.abs(rr.alpha) : 0,
+          Number.isFinite(rr.beta) ? Math.abs(rr.beta) : 0,
+          Number.isFinite(rr.gamma) ? Math.abs(rr.gamma) : 0
+        )
+      : 0;
+
     const timestampMs = this.now();
     this.lastMotionTs = timestampMs;
     this.staleNotified = false;
-
-    const worldZ = projectLinearAccelToWorldZ(
-      { x: ax, y: ay, z: az },
-      this.latestRawAngles.valid ? this.latestRawAngles : { beta: 0, gamma: 0 }
-    );
 
     this.onMotion({
       ax: Number(ax.toFixed(3)),
       ay: Number(ay.toFixed(3)),
       az: Number(az.toFixed(3)),
       worldZ: Number(worldZ.toFixed(3)),
+      horizMag: Number(horizMag.toFixed(3)),
+      rotRateMax: Number(rotRateMax.toFixed(1)),
       accelerationSource: this.accelerationSource,
       intervalMs: Number.isFinite(event.interval) ? event.interval : null,
       timestampMs,
