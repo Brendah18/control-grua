@@ -55,6 +55,9 @@ export class ExcavatorVoiceController {
     this._lastMirroredHttpAt = null;
     this.isViewVisible = false;
     this.isInterpreting = false;
+    this.aiServiceOnline = false;
+    this.activeSpeechRec = null;
+    this.lastSpeechTranscript = "";
     this.userSelectedProvider = false;
     this.aiBaseUrl = loadVoiceServiceUrl();
     this.healthTimer = null;
@@ -210,6 +213,7 @@ export class ExcavatorVoiceController {
   }
 
   deactivateSafely(reason = "Desactivación segura") {
+    this.stopBrowserSpeechCapture();
     if (this.audioManager.isRecording) {
       this.audioManager.cancelRecording();
     }
@@ -311,6 +315,7 @@ export class ExcavatorVoiceController {
 
     this.el.btnRecord?.addEventListener("click", () => this.handleRecordButton());
     this.el.btnCancelRec?.addEventListener("click", () => {
+      this.stopBrowserSpeechCapture();
       this.audioManager.cancelRecording();
       this.controller.setWorkflowState("DESARMADO");
       this.log("Grabación cancelada.", "warn");
@@ -444,6 +449,7 @@ export class ExcavatorVoiceController {
 
   async checkAiHealth(verbose = false) {
     const res = await this.aiClient.checkHealth();
+    this.aiServiceOnline = Boolean(res.online);
     if (res.online) {
       const providers = res.providers || {};
       const ready = Object.entries(providers)
@@ -465,9 +471,21 @@ export class ExcavatorVoiceController {
         this.log(`Servicio IA en línea (${res.latencyMs} ms) · motores: ${ready.join(", ") || "ninguno"}.`, "success");
       }
     } else {
-      setBadge(this.el.badgeIa, "warn", "IA: Fuera de línea");
+      const hasWebSpeech = Boolean(
+        typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition)
+      );
+      setBadge(
+        this.el.badgeIa,
+        hasWebSpeech ? "sky" : "warn",
+        hasWebSpeech ? `IA: ${VOICE_WAKE_NAME} (Navegador)` : "IA: Fuera de línea"
+      );
       if (verbose) {
-        this.log(`${res.detail} (${this.aiBaseUrl}). Puedes probar en Simulación Local o iniciar uvicorn :8001.`, "warn");
+        this.log(
+          hasWebSpeech
+            ? `Servicio :8001 apagado; usando reconocimiento de voz del navegador para «${VOICE_WAKE_NAME}».`
+            : `${res.detail} (${this.aiBaseUrl}). Puedes usar frases de prueba.`,
+          hasWebSpeech ? "info" : "warn"
+        );
       }
     }
   }
@@ -509,23 +527,91 @@ export class ExcavatorVoiceController {
     }
   }
 
+  startBrowserSpeechCapture() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return null;
+    try {
+      const rec = new SpeechRec();
+      rec.lang = "es-MX";
+      rec.continuous = true;
+      rec.interimResults = true;
+      this.lastSpeechTranscript = "";
+      rec.onresult = (event) => {
+        let full = "";
+        for (let i = 0; i < event.results.length; i += 1) {
+          full += `${event.results[i][0]?.transcript || ""} `;
+        }
+        const clean = full.trim();
+        if (clean) {
+          this.lastSpeechTranscript = clean;
+          if (this.el.lblTranscript) {
+            this.el.lblTranscript.textContent = `«${clean}»`;
+          }
+        }
+      };
+      rec.onerror = () => {};
+      rec.start();
+      this.activeSpeechRec = rec;
+      return rec;
+    } catch {
+      return null;
+    }
+  }
+
+  stopBrowserSpeechCapture() {
+    if (this.activeSpeechRec) {
+      try { this.activeSpeechRec.stop(); } catch { /* noop */ }
+      this.activeSpeechRec = null;
+    }
+  }
+
   async handleRecordButton() {
     if (this.isInterpreting) return;
 
     if (this.audioManager.isRecording) {
+      this.stopBrowserSpeechCapture();
       await this.audioManager.stopRecording();
       return;
     }
 
     const provider = this.el.selectProvider?.value || "groq";
     const deviceId = this.el.selectMic?.value || "";
+    const hasWebSpeech = Boolean(
+      typeof window !== "undefined" && (window.SpeechRecognition || window.webkitSpeechRecognition)
+    );
+    const useBrowserSpeech = !this.aiServiceOnline && hasWebSpeech;
+
     this.controller.setWorkflowState("GRABANDO");
-    this.log(`Grabando voz (máx. 8 s · motor ${provider})...`, "info");
+    this.log(
+      useBrowserSpeech
+        ? `Escuchando voz en navegador para «${VOICE_WAKE_NAME}» (máx. 8 s)...`
+        : `Grabando voz (máx. 8 s · motor ${provider})...`,
+      "info"
+    );
+
+    if (useBrowserSpeech) {
+      this.startBrowserSpeechCapture();
+    }
 
     try {
       const clip = await this.audioManager.startRecording({ deviceId });
+      this.stopBrowserSpeechCapture();
       if (clip.cancelled) return;
       this.refreshMicrophones().catch(() => {});
+
+      if (useBrowserSpeech) {
+        await new Promise((r) => window.setTimeout(r, 260));
+        const heard = String(this.lastSpeechTranscript || "").trim();
+        if (!heard) {
+          this.controller.handleAiError("No se escuchó voz clara. Intenta hablar más cerca o usa la caja Probar.");
+          this.log("No se detectó texto hablado en el micrófono.", "warn");
+          return;
+        }
+        if (this.el.inputPhrase) this.el.inputPhrase.value = heard;
+        this.runLocalPhraseTest(heard);
+        return;
+      }
+
       await this.sendAudioToAi({
         blob: clip.blob,
         filename: `voz_${Date.now()}.${clip.extension}`,
@@ -535,6 +621,7 @@ export class ExcavatorVoiceController {
         mime: clip.mimeType,
       });
     } catch (err) {
+      this.stopBrowserSpeechCapture();
       this.controller.handleAiError(err.message || "Error de captura de voz");
       this.log(`Error de micrófono/voz: ${err.message}`, "error");
     }
