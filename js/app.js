@@ -12,8 +12,8 @@ import { IoTWebSocketClient, destelloVisualControl, limpiarDestellosVisuales } f
 import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=11.1";
-import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=11.1";
-import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.3";
+import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=11.2";
+import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.4";
 import { ExcavatorTwinController } from "./twin/twin-integration.js?v=2.3";
 
 class PlatformApp {
@@ -1010,9 +1010,20 @@ class PlatformApp {
     }
 
     const isPriority = normalized === "DETENER";
+    const isDiscrete =
+      isPriority ||
+      normalized === "LUZ_LED" ||
+      normalized === "ACTIVAR_SONIDO" ||
+      normalized === "DESACTIVAR_SONIDO" ||
+      normalized === "CONTROL_REMOTO";
+
+    this.stopAllKeepAlives();
+    const mySeq = this._controlSeq;
     let origenTag = String(cmd?.origen || (isPriority ? "PRIORIDAD-DETENER" : "SENSORES-5.2")).slice(0, 30);
 
-    if (normalized === "LUZ_LED") {
+    if (isPriority) {
+      this.comandoActivo = null;
+    } else if (normalized === "LUZ_LED") {
       this.lightEnabled = !this.lightEnabled;
       this.updateLightButtonsUi();
       origenTag = this.lightEnabled ? "WEB-LUZ-ON" : "WEB-LUZ-OFF";
@@ -1025,6 +1036,8 @@ class PlatformApp {
     } else if (normalized === "CONTROL_REMOTO") {
       this.highSpeedEnabled = !this.highSpeedEnabled;
       api.ajustarVelocidad(this.highSpeedEnabled ? 100 : 70, CONFIG.VEHICULO_ID);
+    } else {
+      this.comandoActivo = normalized;
     }
 
     const cmdInfo =
@@ -1055,6 +1068,22 @@ class PlatformApp {
         ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
         : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
       this.monitoreo.renderEstadoCard(estadoMostrar);
+    }
+
+    // Keep-alive continuo cada 360 ms mientras el gesto sensorial esté activo (para que el circuito físico no se corte a los 850 ms)
+    if (!isDiscrete && this.currentView === "sensores" && this._controlSeq === mySeq && !this.isDemoRunning) {
+      this._holdRepeatTimer = window.setInterval(() => {
+        if (
+          this.currentView === "sensores" &&
+          this.comandoActivo === normalized &&
+          !this.isDemoRunning &&
+          this._controlSeq === mySeq
+        ) {
+          this.sendHoldKeepAlive(normalized, mySeq);
+        } else {
+          this.stopAllKeepAlives();
+        }
+      }, 360);
     }
 
     this.twinModule?.mirrorControlCommand({

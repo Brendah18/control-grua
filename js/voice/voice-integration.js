@@ -20,7 +20,12 @@ import {
   saveVoiceServiceUrl,
 } from "./config.js";
 import { AudioManager, extensionFromMime } from "./audio-manager.js";
-import { VoiceAIClient, interpretPhraseLocally } from "./ai-client.js";
+import {
+  VOICE_WAKE_NAME,
+  VoiceAIClient,
+  hasWakeWord,
+  interpretPhraseLocally,
+} from "./ai-client.js?v=1.4";
 import { VoiceCommandController } from "./command-controller.js";
 
 function formatTime(date = new Date()) {
@@ -88,6 +93,7 @@ export class ExcavatorVoiceController {
       btnUpload: document.getElementById("voz-int-btn-upload"),
       inputFile: document.getElementById("voz-int-file"),
       selectMic: document.getElementById("voz-int-mic-select"),
+      chkWakeWord: document.getElementById("voz-int-chk-wake"),
       alertFallback: document.getElementById("voz-int-fallback-alert"),
       inputPhrase: document.getElementById("voz-int-phrase"),
       btnTestPhrase: document.getElementById("voz-int-btn-test"),
@@ -256,8 +262,10 @@ export class ExcavatorVoiceController {
 
       btn.append(top, saySpan);
       btn.addEventListener("click", () => {
-        if (this.el.inputPhrase) this.el.inputPhrase.value = item.ejemplo;
-        this.runLocalPhraseTest(item.ejemplo);
+        const prefix = this.isWakeWordRequired() ? `${VOICE_WAKE_NAME}, ` : "";
+        const phraseText = `${prefix}${item.ejemplo.charAt(0).toLowerCase()}${item.ejemplo.slice(1)}`;
+        if (this.el.inputPhrase) this.el.inputPhrase.value = phraseText;
+        this.runLocalPhraseTest(phraseText);
       });
 
       this.el.catalogGrid.appendChild(btn);
@@ -550,6 +558,10 @@ export class ExcavatorVoiceController {
     });
   }
 
+  isWakeWordRequired() {
+    return this.el.chkWakeWord ? Boolean(this.el.chkWakeWord.checked) : true;
+  }
+
   async sendAudioToAi({ blob, filename, durationMs, provider, sizeKb, mime }) {
     const token = this.getEffectiveToken();
     if (!token) {
@@ -576,6 +588,27 @@ export class ExcavatorVoiceController {
 
       if (this.el.badgeLatency) {
         this.el.badgeLatency.textContent = `Latencia: ${proposal.roundtrip_ms || proposal.latencia_ms || 0} ms`;
+      }
+
+      if (this.isWakeWordRequired() && proposal.valido && !hasWakeWord(proposal.transcripcion)) {
+        const rejected = {
+          ...proposal,
+          valido: false,
+          codigo: null,
+          duracion_ms: null,
+          id_comando: null,
+          motivo: `Falta decir el nombre de la IA («${VOICE_WAKE_NAME}, ...») antes de la orden.`,
+          strictJson: {
+            valido: false,
+            transcripcion: proposal.transcripcion,
+            codigo: null,
+            duracion_ms: null,
+          },
+        };
+        this.renderProposalArtifact(rejected);
+        this.controller.propose(rejected);
+        this.log(`[${VOICE_WAKE_NAME}] Orden ignorada: di primero «${VOICE_WAKE_NAME}, ...».`, "warn", proposal.roundtrip_ms);
+        return;
       }
 
       this.renderProposalArtifact(proposal);
@@ -606,10 +639,12 @@ export class ExcavatorVoiceController {
   runLocalPhraseTest(rawPhrase) {
     const phrase = String(rawPhrase || "").trim();
     if (!phrase) {
-      this.log("Escribe una frase o pulsa un comando del catálogo para probar.", "warn");
+      this.log(`Escribe una frase como «${VOICE_WAKE_NAME}, sube el brazo» o toca un comando.`, "warn");
       return;
     }
-    const proposal = interpretPhraseLocally(phrase, OFFICIAL_CATALOG);
+    const proposal = interpretPhraseLocally(phrase, OFFICIAL_CATALOG, {
+      requireWakeWord: this.isWakeWordRequired(),
+    });
     if (this.el.badgeLatency) {
       this.el.badgeLatency.textContent = `Latencia: ${proposal.latencia_ms} ms (local)`;
     }

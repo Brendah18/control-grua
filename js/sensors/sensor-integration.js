@@ -586,8 +586,21 @@ export class ExcavatorSensorsController {
     }
 
     // Calibrar aquí y armar manos libres (9 movimientos)
-    this.el.btnContinuousArm?.addEventListener("click", () => {
+    this.el.btnContinuousArm?.addEventListener("click", async () => {
       const nextArm = !(this.controller.armed && this.controller.continuousArm);
+      if (nextArm && !this.sensorManager.active && !this.desktopSimActive) {
+        this.stopDesktopSimulator();
+        this.autoCalibratedHardware = false;
+        this.hardwareStartTs = performance.now();
+        this.orientationEngine.resetFilter();
+        const startRes = await this.sensorManager.start();
+        if (!startRes.ok) {
+          this.log("warn", startRes.reason);
+          return;
+        }
+        this.log("info", "Sensores activados: esperando lectura estable para calibrar y armar...");
+        await new Promise((r) => window.setTimeout(r, 450));
+      }
       if (nextArm && this.latestOrientationRaw && this.latestOrientationRaw.source === "hardware") {
         const calRes = this.orientationEngine.calibrate(this.latestOrientationRaw);
         if (calRes.ok) {

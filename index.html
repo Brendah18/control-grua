@@ -2704,8 +2704,13 @@
                     <i class="bi bi-mic-fill"></i>
                   </div>
                   <span class="header-title">Voz en Vivo ✨</span>
+                  <span class="voz-pill voz-pill-pink" style="background:#fce7f3; color:#be185d; border-color:#f9a8d4;" title="Nombre de activación de tu asistente de voz">🤖 Nova ✨</span>
                 </div>
-                <div class="d-flex align-items-center gap-1">
+                <div class="d-flex flex-wrap align-items-center gap-1">
+                  <div class="form-check form-switch mb-0 me-1" style="font-size: 0.64rem;" title="Si está activo, debes decir «Nova» antes de cada orden">
+                    <input class="form-check-input" type="checkbox" id="voz-int-chk-wake" checked />
+                    <label class="form-check-label fw-bold text-purple" for="voz-int-chk-wake">Exigir «Nova»</label>
+                  </div>
                   <label for="voz-int-provider" class="small fw-bold text-soft-muted mb-0" style="font-size: 0.66rem;">Motor:</label>
                   <select id="voz-int-provider" class="form-select form-select-sm select-clean voz-select" style="width: auto;">
                     <option value="groq">Groq</option>
@@ -2756,7 +2761,7 @@
                       id="voz-int-phrase"
                       rows="1"
                       class="form-control form-control-sm voz-phrase-input flex-grow-1"
-                      placeholder="Probar frase (ej. Sube el brazo 2 segundos)..."
+                      placeholder="Di o escribe: «Nova, sube el brazo 2 segundos»..."
                       autocomplete="off"
                       aria-label="Frase de prueba local"
                     ></textarea>
@@ -3376,6 +3381,6 @@
   </script>
 
   <!-- Scripts Modulares ES6 -->
-  <script type="module" src="./js/app.js?v=14.2"></script>
+  <script type="module" src="./js/app.js?v=14.3"></script>
 </body>
 </html>

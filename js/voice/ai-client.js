@@ -85,6 +85,26 @@ const WORD_NUMBERS = {
   diez: 10,
 };
 
+export const VOICE_WAKE_NAME = "Nova";
+
+const WAKE_WORD_REGEX = /^(?:(?:oye|hola|hey|ok|okay)\s+)?(?:nova|noba|noa)(?:\s+|[,.:;!?]+\s*)/i;
+const WAKE_WORD_ANYWHERE_REGEX = /\b(?:nova|noba)\b/i;
+
+export function hasWakeWord(text) {
+  const norm = normalizeSpanishText(text);
+  return WAKE_WORD_REGEX.test(norm) || WAKE_WORD_ANYWHERE_REGEX.test(norm);
+}
+
+export function stripWakeWord(text) {
+  const norm = normalizeSpanishText(text);
+  return norm
+    .replace(/^(?:(?:oye|hola|hey|ok|okay)\s+)?(?:nova|noba|noa)(?:\s+|[,.:;!?]+\s*)*/i, "")
+    .replace(/\b(?:oye|hola|hey)\s+(?:nova|noba)\b/gi, "")
+    .replace(/\b(?:nova|noba)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function normalizeSpanishText(text) {
   return String(text || "")
     .trim()
@@ -193,10 +213,10 @@ export function validateProposalContract(raw, catalog = OFFICIAL_CATALOG) {
   };
 }
 
-export function interpretPhraseLocally(phrase, catalog = OFFICIAL_CATALOG) {
+export function interpretPhraseLocally(phrase, catalog = OFFICIAL_CATALOG, { requireWakeWord = true } = {}) {
   const started = performance.now();
   const transcripcion = String(phrase || "").trim();
-  const norm = normalizeSpanishText(transcripcion);
+  const rawNorm = normalizeSpanishText(transcripcion);
 
   const reject = (motivo) =>
     validateProposalContract(
@@ -216,9 +236,19 @@ export function interpretPhraseLocally(phrase, catalog = OFFICIAL_CATALOG) {
       catalog
     );
 
+  const alnumOnlyRaw = rawNorm.replace(/[^a-z0-9]/g, "");
+  if (!rawNorm || alnumOnlyRaw.length < 2 || FILLER_PHRASES.has(rawNorm)) {
+    return reject("Rechazado (local): silencio, ruido o texto sin comando.");
+  }
+
+  if (requireWakeWord && !hasWakeWord(rawNorm)) {
+    return reject(`Di primero el nombre de la IA: «${VOICE_WAKE_NAME}, ...» (ej. «${VOICE_WAKE_NAME}, avanza»).`);
+  }
+
+  const norm = stripWakeWord(rawNorm);
   const alnumOnly = norm.replace(/[^a-z0-9]/g, "");
   if (!norm || alnumOnly.length < 2 || FILLER_PHRASES.has(norm)) {
-    return reject("Rechazado (local): silencio, ruido o texto sin comando.");
+    return reject(`Escuché «${VOICE_WAKE_NAME}», pero falta la orden (ej. «${VOICE_WAKE_NAME}, sube el brazo»).`);
   }
 
   for (const re of NEGATION_REGEXES) {
