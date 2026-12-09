@@ -561,6 +561,10 @@ export class ExcavatorTwinController {
         this.arbiter.setRealArmed(!st.realArmed);
       } catch (err) {
         this.log(err.message, "warn");
+        if (this.el.badgeSafetyWarn) {
+          this.el.badgeSafetyWarn.textContent = err.message;
+          this.el.badgeSafetyWarn.classList.remove("d-none");
+        }
       }
     });
 
@@ -716,7 +720,7 @@ export class ExcavatorTwinController {
       this.el.btnModeReal.setAttribute("aria-pressed", String(state.mode === "REAL"));
     }
     if (this.el.btnArmReal) {
-      this.el.btnArmReal.disabled = state.mode !== "REAL" || (!state.realArmed && !state.canArmReal);
+      this.el.btnArmReal.disabled = state.mode !== "REAL";
       this.el.btnArmReal.classList.toggle("is-armed", state.realArmed);
       this.el.btnArmReal.textContent = state.realArmed ? "Desarmar" : "Armar REAL";
     }
@@ -725,8 +729,18 @@ export class ExcavatorTwinController {
     }
 
     if (this.el.badgeSafetyWarn) {
-      if (state.safetyWarning) {
-        this.el.badgeSafetyWarn.textContent = state.safetyWarning;
+      let warnMsg = state.safetyWarning || "";
+      if (!warnMsg && state.mode === "REAL" && !state.realArmed) {
+        if (!state.apiOnline || !state.wsOnline) {
+          warnMsg = "REAL desarmado: esperando conexión de API AWS y WSS en verde.";
+        } else if (!state.watchdogConfirmed) {
+          warnMsg = "REAL desarmado: marca primero la casilla 'Watchdog' y pulsa 'Armar REAL'.";
+        } else {
+          warnMsg = "REAL listo para habilitar: pulsa 'Armar REAL' para mover la excavadora física.";
+        }
+      }
+      if (warnMsg) {
+        this.el.badgeSafetyWarn.textContent = warnMsg;
         this.el.badgeSafetyWarn.classList.remove("d-none");
       } else {
         this.el.badgeSafetyWarn.classList.add("d-none");
