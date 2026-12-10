@@ -25,7 +25,7 @@ import {
   VoiceAIClient,
   hasWakeWord,
   interpretPhraseLocally,
-} from "./ai-client.js?v=1.6";
+} from "./ai-client.js?v=1.7";
 import { VoiceCommandController } from "./command-controller.js";
 
 function formatTime(date = new Date()) {
@@ -571,24 +571,38 @@ export class ExcavatorVoiceController {
     }
     this.stopBrowserSpeechCapture();
 
-    // Auto-armar en Simulación Local o Envío Real (si hay canal) para que sea 1 solo clic
+    // Auto-activar Envío Real + Armar cuando haya red/WSS para mover el carrito físico en 1 clic
     this.syncSessionStatus();
-    const st = this.controller.getState();
+    let st = this.controller.getState();
+    if (st.mode === "LOCAL" && st.canArmReal) {
+      try {
+        this.controller.setMode("REAL");
+      } catch {
+        // conservar LOCAL si no es posible
+      }
+      st = this.controller.getState();
+    }
     if (!st.armed) {
       try {
         this.controller.setArmed(true);
       } catch {
         // si falta red en Envío Real, avisará abajo
       }
+      st = this.controller.getState();
     }
 
     this.smartSpeakerActive = true;
     this.renderSmartSpeakerButton();
+    const modeLabel = st.mode === "REAL" && st.armed ? "ENVÍO REAL" : "SIMULACIÓN LOCAL";
     if (this.el.lblRecState) {
-      this.el.lblRecState.textContent = `🔊 Bocina «${VOICE_WAKE_NAME}» escuchando... Di «${VOICE_WAKE_NAME}, avanza»`;
+      this.el.lblRecState.textContent = `🔊 Bocina «${VOICE_WAKE_NAME}» (${modeLabel}) escuchando... Di «${VOICE_WAKE_NAME}, avanza»`;
     }
-    this.log(`🔊 Bocina inteligente «${VOICE_WAKE_NAME}» ACTIVADA. Háblale directo diciendo «${VOICE_WAKE_NAME}, ...».`, "success");
-    this.speakMiniReply(`Hola, soy ${VOICE_WAKE_NAME}. Lista para tus órdenes.`);
+    this.log(`🔊 Bocina inteligente «${VOICE_WAKE_NAME}» ACTIVADA en ${modeLabel}. Di «${VOICE_WAKE_NAME}, ...».`, "success");
+    this.speakMiniReply(
+      st.mode === "REAL" && st.armed
+        ? `Hola, soy ${VOICE_WAKE_NAME}. Modo real activo, lista para tus órdenes.`
+        : `Hola, soy ${VOICE_WAKE_NAME}. Modo local de prueba, lista para tus órdenes.`
+    );
     this._launchSmartSpeakerListener();
   }
 

@@ -57,19 +57,19 @@ const MULTI_REGEXES = [
 ];
 
 const INTENT_RULES = [
-  ["ADELANTE", /\b(?:adelante|avanza|avanzar|frente|hacia\s+adelante|para\s+adelante|pa\s*delante)\b/],
-  ["ATRAS", /\b(?:atras|retrocede|retroceder|reversa|hacia\s+atras|para\s+atras|pa\s*tras)\b/],
-  ["GIRAR_IZQUIERDA", /\b(?:gira|girar|dobla|doblar|vuelta|voltea|voltear)\b.*\bizquierda\b|\bizquierda\b.*\b(?:gira|girar|dobla|vuelta)\b|^(?:a\s+la\s+|hacia\s+la\s+|para\s+la\s+)?izquierda(?:\s+por\s+favor)?$/],
-  ["GIRAR_DERECHA", /\b(?:gira|girar|dobla|doblar|vuelta|voltea|voltear)\b.*\bderecha\b|\bderecha\b.*\b(?:gira|girar|dobla|vuelta)\b|^(?:a\s+la\s+|hacia\s+la\s+|para\s+la\s+)?derecha(?:\s+por\s+favor)?$/],
-  ["MOVER_IZQUIERDA", /\b(?:mueve|mover|cabina|torreta|desplaza|desplazar)\b.*\bizquierda\b|\bizquierda\b.*\b(?:cabina|torreta)\b/],
-  ["MOVER_DERECHA", /\b(?:mueve|mover|cabina|torreta|desplaza|desplazar)\b.*\bderecha\b|\bderecha\b.*\b(?:cabina|torreta)\b/],
-  ["SUBIR_BRAZO", /\b(?:sube|subir|levanta|levantar|eleva|elevar|arriba)\b.*\b(?:brazo|pala|cuchara|palanca|grua)\b|\b(?:brazo|pala|cuchara|palanca)\b.*\b(?:arriba|sube|subir)\b/],
-  ["BAJAR_BRAZO", /\b(?:baja|bajar|desciende|descender|abajo)\b.*\b(?:brazo|pala|cuchara|palanca|grua)\b|\b(?:brazo|pala|cuchara|palanca)\b.*\b(?:abajo|baja|bajar)\b/],
-  ["LUZ_LED", /\b(?:luz|luces|led|faro|faros|iluminacion)\b/],
-  ["ACTIVAR_SONIDO", /\b(?:activa|activar|enciende|encender|prende|prender|pon|poner)\b.*\b(?:sonido|audio|bocina|claxon|musica)\b|\bsonido\s+(?:on|encendido|activado)\b/],
-  ["DESACTIVAR_SONIDO", /\b(?:desactiva|desactivar|apaga|apagar|quita|quitar|calla|silencia|silenciar|mutea|mutear)\b.*\b(?:sonido|audio|bocina|claxon|musica)?\b|\bsonido\s+(?:off|apagado|desactivado)\b/],
-  ["CONTROL_REMOTO", /\b(?:control\s+remoto|velocidad|modo\s+remoto|cambia\w*\s+velocidad)\b/],
-  ["DETENER", /\b(?:detente|detener|deten|parada\s+general|parar|pare|alto|stop|frena|frenar|quieto)\b|\bpara(?!\s+(?:adelante|atras|arriba|abajo|la\b|el\b|alla|aca|frente|izquierda|derecha))\b/],
+  ["ADELANTE", /\b(?:adelante|avanza|avanzar|avances|frente|hacia\s+adelante|para\s+adelante|pa\s*delante|camina)\b/],
+  ["ATRAS", /\b(?:atras|retrocede|retroceder|reversa|hacia\s+atras|para\s+atras|pa\s*tras|regresa|regresar)\b/],
+  ["GIRAR_IZQUIERDA", /\b(?:gira|girar|dobla|doblar|vuelta|voltea|voltear|hazte|ve|vete)\b.*\bizquierda\b|\bizquierda\b.*\b(?:gira|girar|dobla|vuelta)\b|^(?:a\s+la\s+|hacia\s+la\s+|para\s+la\s+)?izquierda(?:\s+por\s+favor)?$/],
+  ["GIRAR_DERECHA", /\b(?:gira|girar|dobla|doblar|vuelta|voltea|voltear|hazte|ve|vete)\b.*\bderecha\b|\bderecha\b.*\b(?:gira|girar|dobla|vuelta)\b|^(?:a\s+la\s+|hacia\s+la\s+|para\s+la\s+)?derecha(?:\s+por\s+favor)?$/],
+  ["MOVER_IZQUIERDA", /\b(?:mueve|mover|rota|rotar|cabina|torreta|desplaza|desplazar)\b.*\bizquierda\b|\bizquierda\b.*\b(?:cabina|torreta)\b/],
+  ["MOVER_DERECHA", /\b(?:mueve|mover|rota|rotar|cabina|torreta|desplaza|desplazar)\b.*\bderecha\b|\bderecha\b.*\b(?:cabina|torreta)\b/],
+  ["SUBIR_BRAZO", /\b(?:sube|subir|levanta|levantar|eleva|elevar|alza|alzar)\b|\b(?:brazo|pala|cuchara|palanca|grua)\b.*\barriba\b|\barriba\b/],
+  ["BAJAR_BRAZO", /\b(?:baja|bajar|desciende|descender|excava|excavar)\b|\b(?:brazo|pala|cuchara|palanca|grua)\b.*\babajo\b|\babajo\b/],
+  ["LUZ_LED", /\b(?:luz|luces|led|faro|faros|foco|focos|lampara|iluminacion)\b/],
+  ["ACTIVAR_SONIDO", /\b(?:activa|activar|enciende|encender|prende|prender|pon|poner|toca|suena)\b.*\b(?:sonido|audio|bocina|claxon|musica|pito)\b|\b(?:claxon|pita)\b|\bsonido\s+(?:on|encendido|activado)\b/],
+  ["DESACTIVAR_SONIDO", /\b(?:desactiva|desactivar|apaga|apagar|quita|quitar|calla|silencia|silenciar|mutea|mutear)\b.*\b(?:sonido|audio|bocina|claxon|musica|pito)\b|\b(?:silencia|silenciar|mutea|mutear|sin\s+sonido|callate)\b|\bsonido\s+(?:off|apagado|desactivado)\b/],
+  ["CONTROL_REMOTO", /\b(?:control\s+remoto|velocidad|modo\s+remoto|mas\s+rapido|mas\s+lento|modo\s+rapido)\b/],
+  ["DETENER", /\b(?:detente|detener|deten|parada|parar|pare|alto|stop|frena|frenar|quieto|pausa|basta)\b|\bpara(?!\s+(?:adelante|atras|arriba|abajo|la\b|el\b|alla|aca|frente|izquierda|derecha))\b/],
 ];
 
 const WORD_NUMBERS = {
@@ -283,12 +283,20 @@ export function interpretPhraseLocally(phrase, catalog = OFFICIAL_CATALOG, { req
   }
 
   const matched = [];
+  const hasCabinaWord = /\b(?:cabina|torreta)\b/.test(norm);
+  const hasLuzWord = /\b(?:luz|luces|led|faro|faros|foco|focos|lampara|iluminacion)\b/.test(norm);
+  const hasSonidoWord = /\b(?:sonido|audio|bocina|claxon|musica|pito)\b/.test(norm);
+  const hasVelocidadWord = /\b(?:velocidad|rapido|lento|remoto)\b/.test(norm);
+
   for (const [code, regex] of INTENT_RULES) {
     if (regex.test(norm)) {
-      if (code === "DESACTIVAR_SONIDO" && norm.includes("luz") && !/\b(?:sonido|audio|bocina|claxon|silencia|mutea)\b/.test(norm)) {
+      if ((code === "GIRAR_IZQUIERDA" || code === "GIRAR_DERECHA") && hasCabinaWord) {
         continue;
       }
-      if ((code === "SUBIR_BRAZO" || code === "BAJAR_BRAZO") && norm.includes("velocidad") && !norm.includes("brazo")) {
+      if ((code === "ACTIVAR_SONIDO" || code === "DESACTIVAR_SONIDO") && hasLuzWord && !hasSonidoWord) {
+        continue;
+      }
+      if ((code === "SUBIR_BRAZO" || code === "BAJAR_BRAZO") && (hasVelocidadWord || hasSonidoWord) && !/\b(?:brazo|pala|cuchara|palanca|grua)\b/.test(norm)) {
         continue;
       }
       matched.push(code);

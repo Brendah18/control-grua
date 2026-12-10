@@ -13,7 +13,7 @@ import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=11.2";
 import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=11.2";
-import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.8";
+import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.9";
 import { ExcavatorTwinController } from "./twin/twin-integration.js?v=2.4";
 
 class PlatformApp {
@@ -1145,6 +1145,14 @@ class PlatformApp {
       this.comandoActivo = normalized;
     }
 
+    if (this._catalogSyncPromise) {
+      try {
+        await this._catalogSyncPromise;
+      } catch {
+        // continuar con catálogo local
+      }
+    }
+
     const cmdInfo =
       this.commandCatalog.get(normalized) ||
       CONFIG.DEFAULT_COMMAND_MAP[normalized] ||
@@ -1153,13 +1161,31 @@ class PlatformApp {
     const hwCmd = this.resolveHardwareCommand(normalized, cmdInfo);
 
     const t0 = performance.now();
-    const res = await api.enviarMovimiento({
-      idVehiculo: CONFIG.VEHICULO_ID,
-      idComando: hwCmd.id_comando,
-      codigo: hwCmd.codigo,
-      nombre: hwCmd.nombre,
-      origen: origenTag
-    });
+    let res;
+    try {
+      res = await api.enviarMovimiento({
+        idVehiculo: CONFIG.VEHICULO_ID,
+        idComando: hwCmd.id_comando,
+        codigo: hwCmd.codigo,
+        nombre: hwCmd.nombre,
+        origen: origenTag
+      });
+    } catch (err) {
+      if (err && err.status === 403) throw err;
+      const currentToken =
+        typeof api.getAuthToken === "function"
+          ? api.getAuthToken()
+          : window.sessionStorage.getItem("iot_auth_token") || "";
+      const sentWss = this.wsClient?.sendJson?.({
+        id_vehiculo: CONFIG.VEHICULO_ID,
+        id_comando: hwCmd.id_comando,
+        codigo: hwCmd.nombre,
+        token: currentToken,
+        origen: origenTag
+      });
+      if (!sentWss) throw err;
+      res = { ok: true, status: 200, data: null };
+    }
     const latencyMs = Math.max(1, Math.round(performance.now() - t0));
 
     this.lastUserCommand = { name: cmdInfo.nombre, codigo: cmdInfo.codigo, at: Date.now() };
@@ -1252,6 +1278,14 @@ class PlatformApp {
       this.comandoActivo = normalized;
     }
 
+    if (this._catalogSyncPromise) {
+      try {
+        await this._catalogSyncPromise;
+      } catch {
+        // continuar con catálogo local
+      }
+    }
+
     const cmdInfo =
       this.commandCatalog.get(normalized) ||
       CONFIG.DEFAULT_COMMAND_MAP[normalized] ||
@@ -1260,13 +1294,31 @@ class PlatformApp {
     const hwCmd = this.resolveHardwareCommand(normalized, cmdInfo);
 
     const t0 = performance.now();
-    const res = await api.enviarMovimiento({
-      idVehiculo: CONFIG.VEHICULO_ID,
-      idComando: hwCmd.id_comando,
-      codigo: hwCmd.codigo,
-      nombre: hwCmd.nombre,
-      origen: origenTag
-    });
+    let res;
+    try {
+      res = await api.enviarMovimiento({
+        idVehiculo: CONFIG.VEHICULO_ID,
+        idComando: hwCmd.id_comando,
+        codigo: hwCmd.codigo,
+        nombre: hwCmd.nombre,
+        origen: origenTag
+      });
+    } catch (err) {
+      if (err && err.status === 403) throw err;
+      const currentToken =
+        typeof api.getAuthToken === "function"
+          ? api.getAuthToken()
+          : window.sessionStorage.getItem("iot_auth_token") || "";
+      const sentWss = this.wsClient?.sendJson?.({
+        id_vehiculo: CONFIG.VEHICULO_ID,
+        id_comando: hwCmd.id_comando,
+        codigo: hwCmd.nombre,
+        token: currentToken,
+        origen: origenTag
+      });
+      if (!sentWss) throw err;
+      res = { ok: true, status: 200, data: null };
+    }
     const latencyMs = Math.max(1, Math.round(performance.now() - t0));
 
     this.lastUserCommand = { name: cmdInfo.nombre, codigo: cmdInfo.codigo, at: Date.now() };
