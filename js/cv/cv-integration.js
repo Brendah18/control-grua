@@ -210,7 +210,12 @@ export class ExcavatorCvController {
     });
 
     this.el.btnModeLocal?.addEventListener("click", () => this.controller.setMode("LOCAL"));
-    this.el.btnModeReal?.addEventListener("click", () => this.controller.setMode("REMOTE"));
+    this.el.btnModeReal?.addEventListener("click", () => {
+      const res = this.controller.setMode("REMOTE");
+      if (res?.ok && !this.controller.armed) {
+        this.controller.setArmed(true);
+      }
+    });
     this.el.btnArm?.addEventListener("click", () => this.controller.setArmed(!this.controller.armed));
     this.el.btnPriorityStop?.addEventListener("click", () => {
       this._cvPreviewCandidate = null;

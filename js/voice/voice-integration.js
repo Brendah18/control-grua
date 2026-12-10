@@ -100,6 +100,7 @@ export class ExcavatorVoiceController {
       inputFile: document.getElementById("voz-int-file"),
       selectMic: document.getElementById("voz-int-mic-select"),
       chkWakeWord: document.getElementById("voz-int-chk-wake"),
+      chkAutoSend: document.getElementById("voz-int-chk-autosend"),
       btnSmartSpeaker: document.getElementById("voz-int-btn-speaker"),
       alertFallback: document.getElementById("voz-int-fallback-alert"),
       inputPhrase: document.getElementById("voz-int-phrase"),
@@ -295,6 +296,9 @@ export class ExcavatorVoiceController {
       try {
         this.syncSessionStatus();
         this.controller.setMode("REAL");
+        if (!this.controller.getState().armed) {
+          this.controller.setArmed(true);
+        }
       } catch (err) {
         this.log(err.message, "warn");
       }
@@ -567,10 +571,15 @@ export class ExcavatorVoiceController {
     }
     this.stopBrowserSpeechCapture();
 
-    // En Simulación Local auto-arma para responder manos libres de inmediato
+    // Auto-armar en Simulación Local o Envío Real (si hay canal) para que sea 1 solo clic
+    this.syncSessionStatus();
     const st = this.controller.getState();
-    if (st.mode === "LOCAL" && !st.armed) {
-      this.controller.setArmed(true);
+    if (!st.armed) {
+      try {
+        this.controller.setArmed(true);
+      } catch {
+        // si falta red en Envío Real, avisará abajo
+      }
     }
 
     this.smartSpeakerActive = true;
@@ -812,6 +821,10 @@ export class ExcavatorVoiceController {
     return this.el.chkWakeWord ? Boolean(this.el.chkWakeWord.checked) : true;
   }
 
+  isAutoSendEnabled() {
+    return this.el.chkAutoSend ? Boolean(this.el.chkAutoSend.checked) : true;
+  }
+
   async sendAudioToAi({ blob, filename, durationMs, provider, sizeKb, mime }) {
     const token = this.getEffectiveToken();
     if (!token) {
@@ -886,7 +899,7 @@ export class ExcavatorVoiceController {
     }
   }
 
-  runLocalPhraseTest(rawPhrase) {
+  async runLocalPhraseTest(rawPhrase) {
     const phrase = String(rawPhrase || "").trim();
     if (!phrase) {
       this.log(`Escribe una frase como «${VOICE_WAKE_NAME}, sube el brazo» o toca un comando.`, "warn");
@@ -899,7 +912,22 @@ export class ExcavatorVoiceController {
       this.el.badgeLatency.textContent = `Latencia: ${proposal.latencia_ms} ms (local)`;
     }
     this.renderProposalArtifact(proposal);
-    this.controller.propose(proposal);
+    const pending = this.controller.propose(proposal);
+
+    if (pending && this.isAutoSendEnabled()) {
+      const st = this.controller.getState();
+      if (st.mode === "REAL" && !st.armed) {
+        try {
+          this.syncSessionStatus();
+          this.controller.setArmed(true);
+        } catch {
+          return;
+        }
+      }
+      const friendly = pending.codigo.replace(/_/g, " ").toLowerCase();
+      this.speakMiniReply(`Entendido, ${friendly}.`);
+      await this.handleConfirmProposal();
+    }
   }
 
   async handleConfirmProposal() {

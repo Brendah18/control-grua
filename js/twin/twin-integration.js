@@ -546,9 +546,19 @@ export class ExcavatorTwinController {
       this.arbiter.setMode("DEMO").catch((err) => this.log(err.message, "warn"));
     });
 
-    this.el.btnModeReal?.addEventListener("click", () => {
+    this.el.btnModeReal?.addEventListener("click", async () => {
       this.stopLocalDemoSequence();
-      this.arbiter.setMode("REAL").catch((err) => this.log(err.message, "warn"));
+      try {
+        await this.arbiter.setMode("REAL");
+        const st = this.arbiter.getState();
+        if (st.apiOnline && st.wsOnline && st.hasSession && !st.realArmed) {
+          this.arbiter.setWatchdogConfirmed(true);
+          if (this.el.chkWatchdog) this.el.chkWatchdog.checked = true;
+          this.arbiter.setRealArmed(true);
+        }
+      } catch (err) {
+        this.log(err.message, "warn");
+      }
     });
 
     this.el.chkWatchdog?.addEventListener("change", (e) => {
