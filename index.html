@@ -1246,7 +1246,31 @@
       .voz-prop-grid { grid-template-columns: 1fr; }
       .voz-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .nav-segmented-pill { flex-wrap: wrap !important; gap: 3px !important; }
-      .nav-segmented-pill .tab-item { flex: 1 1 30% !important; font-size: 0.6rem !important; }
+      .nav-segmented-pill .tab-item { flex: 1 1 30% !important; min-height: 30px; font-size: 0.64rem !important; padding: 0.25rem 0.3rem !important; }
+      .cv-int-scroll { padding-bottom: 12px; -webkit-overflow-scrolling: touch; }
+      .user-session-pill { max-width: 155px; }
+      #lbl-user-name { max-width: 82px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle; }
+    }
+    @media (max-width: 575.98px) {
+      .control-grid-layout .card-direction .card-body-clean {
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        gap: 8px !important;
+      }
+      .control-grid-layout .telemetry-stop-column {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+      }
+      .control-grid-layout .functions-grid-4x2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        grid-template-rows: repeat(4, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+      .control-grid-layout .btn-cmd-tile { min-height: 46px !important; }
+      .sen-top-flex { flex-direction: column !important; }
+      .sen-int-phone-box { width: 100% !important; }
+      .voz-json-pre { max-height: 110px; font-size: 0.6rem; }
+      .twin-cam-btn { padding: 3px 7px; font-size: 0.61rem; }
     }
 
     /* GEMELO DIGITAL 3D EMBEBIDO EN LOS 4 CONTROLES (PASTEL + DESTELLOS + COORDENADAS ✨) */
@@ -1558,7 +1582,8 @@
     }
 
     @media (max-width: 768px) {
-      .twin-viewport, .twin-live-panel.is-side-compact .twin-viewport { height: 225px; }
+      .twin-viewport, .twin-live-panel.is-side-compact .twin-viewport { height: clamp(195px, 32dvh, 250px); min-height: 190px; }
+      .twin-action-banner { font-size: 0.58rem; padding: 2px 8px; }
     }
   </style>
 </head>
@@ -2344,7 +2369,7 @@
               </div>
 
               <!-- Fila compacta: Teléfono 3D + 6 Métricas + Progreso + Botones -->
-              <div class="d-flex align-items-stretch gap-2 mb-2">
+              <div class="d-flex align-items-stretch gap-2 mb-2 sen-top-flex">
                 <div class="sen-int-phone-box" aria-label="Teléfono 3D y eje vertical Z">
                   <div class="sen-int-phone-scene">
                     <div id="sen-int-phone-3d" class="sen-int-phone-3d">
