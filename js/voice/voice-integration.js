@@ -25,7 +25,7 @@ import {
   VoiceAIClient,
   hasWakeWord,
   interpretPhraseLocally,
-} from "./ai-client.js?v=1.5";
+} from "./ai-client.js?v=1.6";
 import { VoiceCommandController } from "./command-controller.js";
 
 function formatTime(date = new Date()) {
@@ -58,6 +58,9 @@ export class ExcavatorVoiceController {
     this.aiServiceOnline = false;
     this.activeSpeechRec = null;
     this.lastSpeechTranscript = "";
+    this.smartSpeakerActive = false;
+    this.smartSpeakerCooldownUntil = 0;
+    this.smartSpeakerSpeakingUntil = 0;
     this.userSelectedProvider = false;
     this.aiBaseUrl = loadVoiceServiceUrl();
     this.healthTimer = null;
@@ -97,6 +100,7 @@ export class ExcavatorVoiceController {
       inputFile: document.getElementById("voz-int-file"),
       selectMic: document.getElementById("voz-int-mic-select"),
       chkWakeWord: document.getElementById("voz-int-chk-wake"),
+      btnSmartSpeaker: document.getElementById("voz-int-btn-speaker"),
       alertFallback: document.getElementById("voz-int-fallback-alert"),
       inputPhrase: document.getElementById("voz-int-phrase"),
       btnTestPhrase: document.getElementById("voz-int-btn-test"),
@@ -213,6 +217,7 @@ export class ExcavatorVoiceController {
   }
 
   deactivateSafely(reason = "Desactivación segura") {
+    this.stopSmartSpeaker(reason);
     this.stopBrowserSpeechCapture();
     if (this.audioManager.isRecording) {
       this.audioManager.cancelRecording();
@@ -314,6 +319,7 @@ export class ExcavatorVoiceController {
     });
 
     this.el.btnRecord?.addEventListener("click", () => this.handleRecordButton());
+    this.el.btnSmartSpeaker?.addEventListener("click", () => this.toggleSmartSpeaker());
     this.el.btnCancelRec?.addEventListener("click", () => {
       this.stopBrowserSpeechCapture();
       this.audioManager.cancelRecording();
@@ -525,6 +531,163 @@ export class ExcavatorVoiceController {
     if (prev && inputs.some((d) => d.deviceId === prev)) {
       this.el.selectMic.value = prev;
     }
+  }
+
+  speakMiniReply(text) {
+    if (typeof window === "undefined" || !("speechSynthesis" in window) || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "es-MX";
+      utter.rate = 1.06;
+      utter.pitch = 1.12;
+      this.smartSpeakerSpeakingUntil = Date.now() + Math.min(3200, Math.max(1200, text.length * 65));
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // ignorar si speechSynthesis no está disponible
+    }
+  }
+
+  toggleSmartSpeaker() {
+    if (this.smartSpeakerActive) {
+      this.stopSmartSpeaker("Apagada manualmente");
+    } else {
+      this.startSmartSpeaker();
+    }
+  }
+
+  startSmartSpeaker() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      this.log("Tu navegador no soporta escucha continua. Usa Chrome o Edge en HTTPS.", "warn");
+      return;
+    }
+    if (this.audioManager.isRecording) {
+      this.audioManager.cancelRecording();
+    }
+    this.stopBrowserSpeechCapture();
+
+    // En Simulación Local auto-arma para responder manos libres de inmediato
+    const st = this.controller.getState();
+    if (st.mode === "LOCAL" && !st.armed) {
+      this.controller.setArmed(true);
+    }
+
+    this.smartSpeakerActive = true;
+    this.renderSmartSpeakerButton();
+    if (this.el.lblRecState) {
+      this.el.lblRecState.textContent = `🔊 Bocina «${VOICE_WAKE_NAME}» escuchando... Di «${VOICE_WAKE_NAME}, avanza»`;
+    }
+    this.log(`🔊 Bocina inteligente «${VOICE_WAKE_NAME}» ACTIVADA. Háblale directo diciendo «${VOICE_WAKE_NAME}, ...».`, "success");
+    this.speakMiniReply(`Hola, soy ${VOICE_WAKE_NAME}. Lista para tus órdenes.`);
+    this._launchSmartSpeakerListener();
+  }
+
+  stopSmartSpeaker(reason = "") {
+    if (!this.smartSpeakerActive) return;
+    this.smartSpeakerActive = false;
+    this.stopBrowserSpeechCapture();
+    this.renderSmartSpeakerButton();
+    if (this.el.lblRecState && !this.audioManager.isRecording) {
+      this.el.lblRecState.textContent = "Micrófono listo";
+    }
+    if (reason) {
+      this.log(`🔇 Bocina «${VOICE_WAKE_NAME}» apagada (${reason}).`, "info");
+    }
+  }
+
+  renderSmartSpeakerButton() {
+    if (!this.el.btnSmartSpeaker) return;
+    this.el.btnSmartSpeaker.classList.toggle("is-armed", this.smartSpeakerActive);
+    this.el.btnSmartSpeaker.setAttribute("aria-pressed", String(this.smartSpeakerActive));
+    this.el.btnSmartSpeaker.textContent = this.smartSpeakerActive
+      ? `🔊 Bocina «${VOICE_WAKE_NAME}» ACTIVA (Apagar)`
+      : `🔊 Bocina «${VOICE_WAKE_NAME}»`;
+  }
+
+  _launchSmartSpeakerListener() {
+    if (!this.smartSpeakerActive || !this.isViewVisible) return;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) return;
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = "es-MX";
+      rec.continuous = true;
+      rec.interimResults = true;
+      this.activeSpeechRec = rec;
+
+      rec.onresult = (event) => {
+        if (!this.smartSpeakerActive) return;
+        const now = Date.now();
+        if (now < this.smartSpeakerSpeakingUntil || now < this.smartSpeakerCooldownUntil) return;
+
+        for (let i = event.resultIndex; i < event.results.length; i += 1) {
+          const res = event.results[i];
+          const text = String(res?.[0]?.transcript || "").trim();
+          if (!text) continue;
+
+          if (this.el.lblTranscript) {
+            this.el.lblTranscript.textContent = `«${text}»`;
+          }
+
+          if (!res.isFinal) continue;
+
+          // Como bocina inteligente: si no dice "Mini", ignorar plática ajena en silencio
+          if (this.isWakeWordRequired() && !hasWakeWord(text)) {
+            continue;
+          }
+
+          this.smartSpeakerCooldownUntil = Date.now() + 900;
+          this._handleSmartSpeakerPhrase(text);
+        }
+      };
+
+      rec.onerror = (ev) => {
+        if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") {
+          this.stopSmartSpeaker("Permiso de micrófono denegado");
+        }
+      };
+
+      rec.onend = () => {
+        if (this.smartSpeakerActive && this.isViewVisible && !document.hidden) {
+          window.setTimeout(() => this._launchSmartSpeakerListener(), 220);
+        }
+      };
+
+      rec.start();
+    } catch {
+      this.stopSmartSpeaker("No se pudo iniciar escucha continua");
+    }
+  }
+
+  async _handleSmartSpeakerPhrase(phrase) {
+    if (this.el.inputPhrase) this.el.inputPhrase.value = phrase;
+    const proposal = interpretPhraseLocally(phrase, OFFICIAL_CATALOG, {
+      requireWakeWord: this.isWakeWordRequired(),
+    });
+    if (this.el.badgeLatency) {
+      this.el.badgeLatency.textContent = `Latencia: ${proposal.latencia_ms} ms (bocina)`;
+    }
+    this.renderProposalArtifact(proposal);
+    this.controller.propose(proposal);
+
+    if (!proposal.valido) {
+      this.log(`[${VOICE_WAKE_NAME}] ${proposal.motivo}`, "warn");
+      this.speakMiniReply("No entendí la orden, intenta de nuevo.");
+      return;
+    }
+
+    const st = this.controller.getState();
+    if (st.mode === "REAL" && !st.armed) {
+      this.log(`[${VOICE_WAKE_NAME}] Orden lista (${proposal.codigo}), pero falta pulsar «Habilitar envío».`, "warn");
+      this.speakMiniReply("Primero pulsa habilitar envío.");
+      return;
+    }
+
+    const friendly = proposal.codigo.replace(/_/g, " ").toLowerCase();
+    this.speakMiniReply(`Entendido, ${friendly}.`);
+    await this.handleConfirmProposal();
   }
 
   startBrowserSpeechCapture() {
