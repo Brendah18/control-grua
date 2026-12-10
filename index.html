@@ -1242,9 +1242,15 @@
     }
 
     @media (max-width: 768px) {
-      .voz-ctrl-grid { grid-template-columns: 1fr; }
+      .voz-ctrl-grid { grid-template-columns: 1fr; gap: 6px; }
+      .voz-ctrl-grid .btn, .voz-ctrl-grid .btn-stop-huge { min-height: 40px; font-size: 0.8rem !important; }
       .voz-prop-grid { grid-template-columns: 1fr; }
       .voz-cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .voz-main-actions { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px !important; }
+      .voz-main-actions #voz-int-btn-speaker,
+      .voz-main-actions #voz-int-btn-record { min-height: 44px; font-size: 0.82rem !important; }
+      .voz-confirm-btn { min-height: 42px; font-size: 0.84rem !important; }
+      .voz-fsm-strip { display: none; }
       .nav-segmented-pill { flex-wrap: wrap !important; gap: 3px !important; }
       .nav-segmented-pill .tab-item { flex: 1 1 30% !important; min-height: 30px; font-size: 0.64rem !important; padding: 0.25rem 0.3rem !important; }
       .cv-int-scroll { padding-bottom: 12px; -webkit-overflow-scrolling: touch; }
@@ -2747,12 +2753,12 @@
 
               <div id="voz-int-fallback-alert" class="alert alert-warning py-1 px-2 mb-1 d-none" style="font-size: 0.68rem;"></div>
 
-              <div class="voz-wave-wrap mb-1">
+              <div class="voz-wave-wrap mb-2">
                 <canvas id="voz-int-wave" class="voz-wave-canvas" width="640" height="36" aria-label="Forma de onda de voz"></canvas>
-                <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 0.62rem;">
-                  <span id="voz-int-rec-state" class="fw-bold text-purple">Micrófono listo</span>
+                <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 0.66rem;">
+                  <span id="voz-int-rec-state" class="fw-bold text-purple">Listo · Pulsa «Bocina Mini» o «Grabar voz»</span>
                   <div class="d-flex gap-2 fw-bold text-soft-muted">
-                    <span id="voz-int-rms">RMS 0.000</span>
+                    <span id="voz-int-rms" class="d-none d-sm-inline">RMS 0.000</span>
                     <span id="voz-int-timer">0.0 s / 8.0 s</span>
                   </div>
                 </div>
@@ -2761,12 +2767,16 @@
                 </div>
               </div>
 
-              <div class="d-flex flex-wrap align-items-center gap-1 mb-1">
-                <button id="voz-int-btn-speaker" type="button" class="btn voz-arm-btn" style="font-size: 0.72rem; padding: 5px 10px;" aria-pressed="false" title="Escucha continua manos libres tipo bocina inteligente: di «Mini, avanza» y se ejecuta directo">
+              <div class="rounded-3 px-2 py-1 mb-2" style="background: linear-gradient(90deg, #fdf2f8, #f3e8ff); border: 1px solid rgba(236,72,153,0.25); font-size: 0.68rem; color: #581c87;">
+                <strong>💡 Cómo hablarle:</strong> di <em>«Mini, avanza»</em>, <em>«Mini, sube el brazo»</em> o <em>«Mini, detente»</em>.
+              </div>
+
+              <div class="d-flex flex-wrap align-items-center gap-1 mb-2 voz-main-actions">
+                <button id="voz-int-btn-speaker" type="button" class="btn voz-arm-btn flex-grow-1" style="font-size: 0.78rem; padding: 7px 12px;" aria-pressed="false" title="Escucha continua manos libres tipo bocina inteligente: di «Mini, avanza» y se ejecuta directo">
                   🔊 Bocina «Mini»
                 </button>
-                <button id="voz-int-btn-record" type="button" class="btn voz-record-btn flex-grow-1">
-                  Grabar voz (M)
+                <button id="voz-int-btn-record" type="button" class="btn voz-record-btn flex-grow-1" style="font-size: 0.78rem; padding: 7px 12px;">
+                  🎙️ Grabar voz (M)
                 </button>
                 <button id="voz-int-btn-cancel-rec" type="button" class="btn btn-sm btn-outline-secondary rounded-pill fw-bold px-3 py-1" style="font-size: 0.68rem;" disabled>
                   Cancelar
@@ -2808,71 +2818,77 @@
                   <div class="header-icon-box bg-pink-soft text-pink">
                     <i class="bi bi-check2-square"></i>
                   </div>
-                  <span class="header-title">Propuesta y Confirmación</span>
+                  <span class="header-title">Lo que escuchó «Mini»</span>
                 </div>
                 <span id="voz-int-badge-proposal" class="voz-pill voz-pill-purple">Sin propuesta</span>
               </div>
 
-              <div id="voz-int-transcript" class="voz-transcript-box mb-1" aria-live="polite">
-                Graba una orden o pulsa un comando del catálogo para generar una propuesta.
+              <div id="voz-int-transcript" class="voz-transcript-box mb-2" style="font-size: 0.8rem;" aria-live="polite">
+                Pulsa «Bocina Mini», habla o toca una tarjeta de comando.
               </div>
 
-              <div class="voz-prop-grid mb-1">
-                <pre id="voz-int-json" class="voz-json-pre">{
+              <div class="voz-summary-box mb-2">
+                <div>
+                  <div class="d-flex justify-content-between">
+                    <span class="text-soft-muted fw-bold">Acción detectada:</span>
+                    <span id="voz-int-prop-code" class="fw-bold text-purple">—</span>
+                  </div>
+                  <div class="d-flex justify-content-between">
+                    <span class="text-soft-muted fw-bold">Duración:</span>
+                    <span id="voz-int-prop-dur" class="fw-bold">—</span>
+                  </div>
+                  <div class="d-flex justify-content-between">
+                    <span class="text-soft-muted fw-bold">Tiempo límite:</span>
+                    <span id="voz-int-prop-exp" class="fw-bold text-pink">—</span>
+                  </div>
+                  <div id="voz-int-prop-reason" class="text-soft-muted mt-1" style="font-size: 0.64rem; line-height: 1.25;">
+                    En modo Bocina «Mini» se ejecuta automático; con botón puedes confirmar aquí.
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap gap-1 mt-2">
+                  <button id="voz-int-btn-confirm" type="button" class="btn voz-confirm-btn flex-grow-1" disabled>
+                    <i class="bi bi-check-circle-fill me-1"></i>Confirmar y mover (Enter)
+                  </button>
+                  <button id="voz-int-btn-discard" type="button" class="btn btn-xs btn-outline-secondary rounded-pill fw-bold px-3" style="font-size: 0.68rem;" disabled>
+                    Cancelar (X)
+                  </button>
+                </div>
+              </div>
+
+              <details class="sen-int-details mt-auto">
+                <summary>
+                  <span><i class="bi bi-code-slash text-purple me-1"></i>Detalles técnicos (JSON, HTTP y WSS)</span>
+                  <i class="bi bi-chevron-down"></i>
+                </summary>
+                <div class="sen-int-details-body">
+                  <pre id="voz-int-json" class="voz-json-pre mb-2">{
   "valido": false,
   "transcripcion": "",
   "codigo": null,
   "duracion_ms": null
 }</pre>
-                <div class="voz-summary-box">
-                  <div>
-                    <div class="d-flex justify-content-between">
-                      <span class="text-soft-muted fw-bold">Comando:</span>
-                      <span id="voz-int-prop-code" class="fw-bold text-purple">—</span>
+                  <div class="row g-1">
+                    <div class="col-6">
+                      <div class="sen-stage-box">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                          <span class="sen-stage-lbl">HTTP REST</span>
+                          <span id="voz-int-http-badge" class="voz-pill voz-pill-purple">Sin envíos</span>
+                        </div>
+                        <div id="voz-int-http-detail" class="sen-stage-sub">POST /api/control/movimiento</div>
+                      </div>
                     </div>
-                    <div class="d-flex justify-content-between">
-                      <span class="text-soft-muted fw-bold">Duración:</span>
-                      <span id="voz-int-prop-dur" class="fw-bold">—</span>
+                    <div class="col-6">
+                      <div class="sen-stage-box">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                          <span class="sen-stage-lbl">Evento WSS</span>
+                          <span id="voz-int-ws-badge" class="voz-pill voz-pill-sky">En espera</span>
+                        </div>
+                        <div id="voz-int-ws-detail" class="sen-stage-sub">Difusión en tiempo real</div>
+                      </div>
                     </div>
-                    <div class="d-flex justify-content-between">
-                      <span class="text-soft-muted fw-bold">Vigencia:</span>
-                      <span id="voz-int-prop-exp" class="fw-bold text-pink">—</span>
-                    </div>
-                    <div id="voz-int-prop-reason" class="text-soft-muted mt-1" style="font-size: 0.62rem; line-height: 1.25;">
-                      Ningún movimiento se ejecuta sin tu confirmación.
-                    </div>
-                  </div>
-                  <div class="d-flex flex-column gap-1 mt-1">
-                    <button id="voz-int-btn-confirm" type="button" class="btn voz-confirm-btn w-100" disabled>
-                      <i class="bi bi-check-circle-fill me-1"></i>Confirmar y enviar (Enter)
-                    </button>
-                    <button id="voz-int-btn-discard" type="button" class="btn btn-xs btn-outline-secondary rounded-pill fw-bold w-100" style="font-size: 0.66rem;" disabled>
-                      Descartar (X)
-                    </button>
                   </div>
                 </div>
-              </div>
-
-              <div class="row g-1 mt-auto pt-1 border-top">
-                <div class="col-6">
-                  <div class="sen-stage-box">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                      <span class="sen-stage-lbl">HTTP REST</span>
-                      <span id="voz-int-http-badge" class="voz-pill voz-pill-purple">Sin envíos</span>
-                    </div>
-                    <div id="voz-int-http-detail" class="sen-stage-sub">POST /api/control/movimiento</div>
-                  </div>
-                </div>
-                <div class="col-6">
-                  <div class="sen-stage-box">
-                    <div class="d-flex align-items-center justify-content-between mb-1">
-                      <span class="sen-stage-lbl">Evento WSS</span>
-                      <span id="voz-int-ws-badge" class="voz-pill voz-pill-sky">En espera</span>
-                    </div>
-                    <div id="voz-int-ws-detail" class="sen-stage-sub">Difusión en tiempo real</div>
-                  </div>
-                </div>
-              </div>
+              </details>
             </div>
 
           </div>
