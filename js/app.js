@@ -13,7 +13,7 @@ import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.1";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=11.2";
 import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=11.2";
-import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=1.9";
+import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=2.0";
 import { ExcavatorTwinController } from "./twin/twin-integration.js?v=2.4";
 
 class PlatformApp {
@@ -1068,6 +1068,7 @@ class PlatformApp {
         ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
         : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
       this.monitoreo.renderEstadoCard(estadoMostrar);
+      this.monitoreo.fetchAndRenderHistorial?.(false)?.catch?.(() => {});
     }
 
     // Keep-alive continuo cada 360 ms mientras el gesto sensorial esté activo (para que el circuito físico no se corte a los 850 ms)
@@ -1201,6 +1202,7 @@ class PlatformApp {
         ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
         : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
       this.monitoreo.renderEstadoCard(estadoMostrar);
+      this.monitoreo.fetchAndRenderHistorial?.(false)?.catch?.(() => {});
     }
 
     const durationMs = Number(cmd?.duracion_ms || 0);
@@ -1334,6 +1336,7 @@ class PlatformApp {
         ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
         : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
       this.monitoreo.renderEstadoCard(estadoMostrar);
+      this.monitoreo.fetchAndRenderHistorial?.(false)?.catch?.(() => {});
     }
 
     const durationMs = Number(cmd?.durationMs || cmd?.duracion_ms || 0);
@@ -1768,6 +1771,7 @@ class PlatformApp {
             ? { ...res.data.estado, comando: cmdInfo.nombre, codigo: cmdInfo.codigo }
             : { id_vehiculo: CONFIG.VEHICULO_ID, comando: cmdInfo.nombre, codigo: cmdInfo.codigo, conectado: 1, fecha_actualizacion: new Date().toISOString() };
           this.monitoreo.renderEstadoCard(estadoMostrar);
+      this.monitoreo.fetchAndRenderHistorial?.(false)?.catch?.(() => {});
           // Solo descargar el historial completo si el usuario está viendo la pestaña MONITOREO (evita saturar la red en CONTROL)
           if (this.currentView === "monitoreo") {
             this.monitoreo.fetchAndRenderHistorial(false);

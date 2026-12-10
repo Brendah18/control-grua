@@ -62,6 +62,7 @@ export class ExcavatorVoiceController {
     this.smartSpeakerCooldownUntil = 0;
     this.smartSpeakerSpeakingUntil = 0;
     this.userSelectedProvider = false;
+    this.userSelectedLocal = false;
     this.aiBaseUrl = loadVoiceServiceUrl();
     this.healthTimer = null;
     this.countdownTimer = null;
@@ -171,6 +172,7 @@ export class ExcavatorVoiceController {
     this.isViewVisible = Boolean(active);
     if (this.isViewVisible) {
       this.syncSessionStatus();
+      this.ensureRealModeIfReady();
       this.checkAiHealth().catch(() => {});
       this.refreshMicrophones().catch(() => {});
       this.startHealthPolling();
@@ -180,6 +182,30 @@ export class ExcavatorVoiceController {
     }
   }
 
+  ensureRealModeIfReady() {
+    if (this.userSelectedLocal) return this.controller.getState();
+    this.syncSessionStatus();
+    let st = this.controller.getState();
+    if (!st.canArmReal) return st;
+    if (st.mode !== "REAL") {
+      try {
+        this.controller.setMode("REAL");
+      } catch {
+        return st;
+      }
+      st = this.controller.getState();
+    }
+    if (!st.armed) {
+      try {
+        this.controller.setArmed(true);
+      } catch {
+        // noop
+      }
+      st = this.controller.getState();
+    }
+    return st;
+  }
+
   setChannelHealth({ apiAvailable, wsAvailable, hasSession } = {}) {
     const patch = {};
     if (typeof apiAvailable === "boolean") patch.apiOnline = apiAvailable;
@@ -187,6 +213,9 @@ export class ExcavatorVoiceController {
     if (typeof hasSession === "boolean") patch.hasSession = hasSession;
     else patch.hasSession = Boolean(this.getEffectiveToken());
     this.controller.updateConnectivity(patch);
+    if (this.isViewVisible) {
+      this.ensureRealModeIfReady();
+    }
   }
 
   syncSessionStatus() {
@@ -286,6 +315,7 @@ export class ExcavatorVoiceController {
   bindEvents() {
     this.el.btnModeLocal?.addEventListener("click", () => {
       try {
+        this.userSelectedLocal = true;
         this.controller.setMode("LOCAL");
       } catch (err) {
         this.log(err.message, "warn");
@@ -294,6 +324,7 @@ export class ExcavatorVoiceController {
 
     this.el.btnModeReal?.addEventListener("click", () => {
       try {
+        this.userSelectedLocal = false;
         this.syncSessionStatus();
         this.controller.setMode("REAL");
         if (!this.controller.getState().armed) {
@@ -572,23 +603,13 @@ export class ExcavatorVoiceController {
     this.stopBrowserSpeechCapture();
 
     // Auto-activar Envío Real + Armar cuando haya red/WSS para mover el carrito físico en 1 clic
-    this.syncSessionStatus();
-    let st = this.controller.getState();
-    if (st.mode === "LOCAL" && st.canArmReal) {
-      try {
-        this.controller.setMode("REAL");
-      } catch {
-        // conservar LOCAL si no es posible
-      }
-      st = this.controller.getState();
-    }
+    const st = this.ensureRealModeIfReady();
     if (!st.armed) {
       try {
         this.controller.setArmed(true);
       } catch {
         // si falta red en Envío Real, avisará abajo
       }
-      st = this.controller.getState();
     }
 
     this.smartSpeakerActive = true;
@@ -760,6 +781,7 @@ export class ExcavatorVoiceController {
       return;
     }
 
+    this.ensureRealModeIfReady();
     const provider = this.el.selectProvider?.value || "groq";
     const deviceId = this.el.selectMic?.value || "";
     const hasWebSpeech = Boolean(
@@ -890,7 +912,13 @@ export class ExcavatorVoiceController {
 
       this.renderProposalArtifact(proposal);
       if (proposal.valido) {
-        this.controller.propose(proposal);
+        const pending = this.controller.propose(proposal);
+        if (pending && this.isAutoSendEnabled()) {
+          this.ensureRealModeIfReady();
+          const friendly = pending.codigo.replace(/_/g, " ").toLowerCase();
+          this.speakMiniReply(`Entendido, ${friendly}.`);
+          await this.handleConfirmProposal();
+        }
       } else {
         this.controller.propose(proposal);
         this.log(`[IA ${provider.toUpperCase()}] Rechazada: ${proposal.motivo}`, "warn", proposal.roundtrip_ms);
@@ -925,6 +953,7 @@ export class ExcavatorVoiceController {
     if (this.el.badgeLatency) {
       this.el.badgeLatency.textContent = `Latencia: ${proposal.latencia_ms} ms (local)`;
     }
+    this.ensureRealModeIfReady();
     this.renderProposalArtifact(proposal);
     const pending = this.controller.propose(proposal);
 
