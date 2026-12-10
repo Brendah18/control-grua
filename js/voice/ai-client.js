@@ -85,10 +85,10 @@ const WORD_NUMBERS = {
   diez: 10,
 };
 
-export const VOICE_WAKE_NAME = "Nova";
+export const VOICE_WAKE_NAME = "Bren";
 
-const WAKE_WORD_REGEX = /^(?:(?:oye|hola|hey|ok|okay)\s+)?(?:nova|noba|noa)(?:\s+|[,.:;!?]+\s*)/i;
-const WAKE_WORD_ANYWHERE_REGEX = /\b(?:nova|noba)\b/i;
+const WAKE_WORD_REGEX = /^(?:(?:oye|hola|hey|ok|okay)\s+)?(?:bren|brenn|brenda|vren)(?:\s+|[,.:;!?]+\s*)/i;
+const WAKE_WORD_ANYWHERE_REGEX = /\b(?:bren|brenn|brenda|vren)\b/i;
 
 export function hasWakeWord(text) {
   const norm = normalizeSpanishText(text);
@@ -98,9 +98,9 @@ export function hasWakeWord(text) {
 export function stripWakeWord(text) {
   const norm = normalizeSpanishText(text);
   return norm
-    .replace(/^(?:(?:oye|hola|hey|ok|okay)\s+)?(?:nova|noba|noa)(?:\s+|[,.:;!?]+\s*)*/i, "")
-    .replace(/\b(?:oye|hola|hey)\s+(?:nova|noba)\b/gi, "")
-    .replace(/\b(?:nova|noba)\b/gi, "")
+    .replace(/^(?:(?:oye|hola|hey|ok|okay)\s+)?(?:bren|brenn|brenda|vren)(?:\s+|[,.:;!?]+\s*)*/i, "")
+    .replace(/\b(?:oye|hola|hey)\s+(?:bren|brenn|brenda|vren)\b/gi, "")
+    .replace(/\b(?:bren|brenn|brenda|vren)\b/gi, "")
     .replace(/\s+/g, " ")
     .trim();
 }

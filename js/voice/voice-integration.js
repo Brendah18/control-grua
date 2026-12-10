@@ -25,7 +25,7 @@ import {
   VoiceAIClient,
   hasWakeWord,
   interpretPhraseLocally,
-} from "./ai-client.js?v=1.4";
+} from "./ai-client.js?v=1.5";
 import { VoiceCommandController } from "./command-controller.js";
 
 function formatTime(date = new Date()) {
