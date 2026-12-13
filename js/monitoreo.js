@@ -9,7 +9,7 @@
  * - Tabla de Historial (10 registros desde Amazon RDS)
  */
 
-import { CONFIG } from "./config.js";
+import { CONFIG } from "./config.js?v=7.2";
 import { api } from "./api.js";
 
 export class MonitoreoController {

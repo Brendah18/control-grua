@@ -4,7 +4,7 @@
  * Cubre Prácticas 4.1 (Control), 4.2 (Monitoreo) y 4.3 (Administración & RBAC)
  */
 
-import { CONFIG } from "./config.js";
+import { CONFIG } from "./config.js?v=7.2";
 
 class ApiClient {
   constructor() {
