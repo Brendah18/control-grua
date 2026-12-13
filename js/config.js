@@ -5,11 +5,11 @@
 
 export const CONFIG = Object.freeze({
   // Servidor Backend en AWS EC2
-  API_BASE_URL: "https://54.82.27.103:8000",
+  API_BASE_URL: "https://34.196.12.3:8000",
 
   // Canales WebSocket Seguro (Principal con ID y Fallback base)
-  WS_URL: "wss://54.82.27.103:8000/ws/1",
-  WS_FALLBACK_URL: "wss://54.82.27.103:8000/ws",
+  WS_URL: "wss://34.196.12.3:8000/ws/1",
+  WS_FALLBACK_URL: "wss://34.196.12.3:8000/ws",
 
   // Identificador de vehículo por defecto (Amazon RDS)
   VEHICULO_ID: 1,

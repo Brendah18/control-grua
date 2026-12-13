@@ -4,7 +4,7 @@
  * - Garantiza exclusión mutua visual: NUNCA se iluminan dos movimientos distintos al mismo tiempo.
  */
 
-import { CONFIG } from "./config.js?v=7.2";
+import { CONFIG } from "./config.js?v=7.3";
 
 /**
  * Apaga inmediatamente cualquier destello activo en toda la interfaz

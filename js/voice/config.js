@@ -10,7 +10,7 @@
 
 const VOICE_URL_STORAGE_KEY = "excavadora_voice_ai_url_v1";
 
-export const DEFAULT_AI_BASE_URL = "https://54.82.27.103:8001";
+export const DEFAULT_AI_BASE_URL = "https://34.196.12.3:8001";
 export const LOCAL_AI_BASE_URL = "http://127.0.0.1:8001";
 
 export const ENDPOINTS = Object.freeze({
