@@ -12,7 +12,7 @@ import { IoTWebSocketClient, destelloVisualControl, limpiarDestellosVisuales } f
 import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.3";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=11.2";
-import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=11.2";
+import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=11.3";
 import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=2.2";
 import { ExcavatorTwinController } from "./twin/twin-integration.js?v=2.4";
 
@@ -730,7 +730,7 @@ class PlatformApp {
             } else {
               this.stopAllKeepAlives();
             }
-          }, 360);
+          }, 650);
         }
       };
 
@@ -979,7 +979,7 @@ class PlatformApp {
           } else {
             this.stopAllKeepAlives();
           }
-        }, 360);
+        }, 650);
       }
     }
 
@@ -1072,7 +1072,7 @@ class PlatformApp {
     }
 
     // Keep-alive continuo cada 360 ms mientras el gesto sensorial esté activo (para que el circuito físico no se corte a los 850 ms)
-    if (!isDiscrete && this.currentView === "sensores" && this._controlSeq === mySeq && !this.isDemoRunning) {
+    if (!isDiscrete && this.currentView === "sensores" && this._controlSeq === mySeq && !this.isDemoRunning && normalized !== "SUBIR_BRAZO" && normalized !== "BAJAR_BRAZO") {
       this._holdRepeatTimer = window.setInterval(() => {
         if (
           this.currentView === "sensores" &&
@@ -1084,7 +1084,7 @@ class PlatformApp {
         } else {
           this.stopAllKeepAlives();
         }
-      }, 360);
+      }, 650);
     }
 
     this.twinModule?.mirrorControlCommand({
@@ -1218,7 +1218,7 @@ class PlatformApp {
         } else {
           this.stopAllKeepAlives();
         }
-      }, 360);
+      }, 650);
     }
 
     this.twinModule?.mirrorControlCommand({
@@ -1353,7 +1353,7 @@ class PlatformApp {
         } else {
           this.stopAllKeepAlives();
         }
-      }, 360);
+      }, 650);
     }
 
     return { ok: true, status: res.status || 200, latencyMs, data: res.data };
@@ -1632,7 +1632,7 @@ class PlatformApp {
       } else {
         this.stopAllKeepAlives();
       }
-    }, 360);
+    }, 650);
   }
 
   async dispatchCommand(commandKey, isPriority = false, customOrigen = null) {

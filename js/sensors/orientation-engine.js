@@ -14,7 +14,7 @@
  *   - Alpha (rotar horizontal izq. / der.)    => `03 GIRAR_IZQUIERDA` / `04 GIRAR_DERECHA` (Cabina 360°)
  */
 
-import { SENSOR_DEFAULTS } from "./config.js?v=11.0";
+import { SENSOR_DEFAULTS } from "./config.js?v=11.1";
 
 const DEG2RAD = Math.PI / 180;
 const RAD2DEG = 180 / Math.PI;
