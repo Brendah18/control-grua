@@ -8,7 +8,7 @@
  * - Red existente de EXCAVADORA IOT (`dispatchFromCv`, `api`, `wsClient`, RBAC y `Monitoreo`).
  */
 
-import { GESTURE_DEFAULTS, SAFETY_DEFAULTS } from "./config.js?v=10.3";
+import { GESTURE_DEFAULTS, SAFETY_DEFAULTS } from "./config.js?v=10.4";
 import { CameraManager } from "./camera.js?v=10.3";
 import { HandTracker } from "./hand-tracker.js?v=10.3";
 import { GestureEngine, GESTURE_COACH_GUIDE, getCoachFeedback } from "./gesture-engine.js?v=10.3";

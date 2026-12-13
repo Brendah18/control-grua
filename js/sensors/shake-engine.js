@@ -18,7 +18,7 @@
  *      CommandController suspenda la orientación y exija postura neutral antes de rearmar.
  */
 
-import { SENSOR_DEFAULTS } from "./config.js?v=11.1";
+import { SENSOR_DEFAULTS } from "./config.js?v=11.2";
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));

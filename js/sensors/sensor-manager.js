@@ -14,7 +14,7 @@
  * - NUNCA transmitir lecturas crudas por red.
  */
 
-import { SAFETY_DEFAULTS, SENSOR_DEFAULTS } from "./config.js?v=11.1";
+import { SAFETY_DEFAULTS, SENSOR_DEFAULTS } from "./config.js?v=11.2";
 import {
   getWorldUpInDeviceFrame,
   normalizeScreenTilt,

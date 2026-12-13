@@ -12,7 +12,7 @@
  *   de `heuristicScore` (indicador heurístico geométrico del gesto).
  */
 
-import { GESTURE_DEFAULTS } from "./config.js?v=10.3";
+import { GESTURE_DEFAULTS } from "./config.js?v=10.4";
 
 /**
  * Conexiones anatómicas estándar de MediaPipe Hand Landmarker (21 nodos).

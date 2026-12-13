@@ -10,7 +10,7 @@
  * - Desarma, retira listeners y solicita DETENER al cambiar de pestaña, ocultar pantalla o cerrar sesión.
  */
 
-import { SAFETY_DEFAULTS } from "./config.js?v=11.1";
+import { SAFETY_DEFAULTS } from "./config.js?v=11.2";
 import { SensorManager } from "./sensor-manager.js?v=11.0";
 import { OrientationEngine, SENSOR_MOVEMENT_CARDS } from "./orientation-engine.js?v=11.0";
 import { ShakeEngine } from "./shake-engine.js?v=11.0";

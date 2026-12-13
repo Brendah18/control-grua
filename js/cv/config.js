@@ -33,9 +33,9 @@ export const MEDIAPIPE_CONFIG = Object.freeze({
   HAND_LANDMARKER_MODEL_URL:
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
   NUM_HANDS: 2,
-  MIN_HAND_DETECTION_CONFIDENCE: 0.8,
-  MIN_HAND_PRESENCE_CONFIDENCE: 0.8,
-  MIN_TRACKING_CONFIDENCE: 0.75,
+  MIN_HAND_DETECTION_CONFIDENCE: 0.86,
+  MIN_HAND_PRESENCE_CONFIDENCE: 0.86,
+  MIN_TRACKING_CONFIDENCE: 0.82,
 });
 
 /**
@@ -106,12 +106,12 @@ export const KNOWN_WS_EVENTS = Object.freeze([
 export const SAFETY_DEFAULTS = Object.freeze({
   ORIGIN_TAG: "CV-LAB",
   ORIGIN_STOP_TAG: "PRIORIDAD-DETENER",
-  STABLE_CONFIRM_MS: 800,
+  STABLE_CONFIRM_MS: 1150,
   STOP_CONFIRM_MS: 200,
   LATCH_MODE_DEFAULT: false,
-  MAX_PALM_VELOCITY_PER_SEC: 0.32,
+  MAX_PALM_VELOCITY_PER_SEC: 0.22,
   TRACKING_LOSS_STOP_MS: 750,
-  DISCRETE_COOLDOWN_MS: 1600,
+  DISCRETE_COOLDOWN_MS: 2200,
   FETCH_TIMEOUT_MS: 8000,
   HEALTH_POLL_INTERVAL_MS: 12000,
   WS_INITIAL_RECONNECT_MS: 1500,
@@ -124,9 +124,9 @@ export const SAFETY_DEFAULTS = Object.freeze({
 export const GESTURE_DEFAULTS = Object.freeze({
   mirroredInput: true,
   // Filtro CERO sensibilidad: solo acepta manos bien cercanas, centradas, quietas y claramente definidas
-  minPalmSize: 0.145,
-  edgeMargin: 0.07,
-  minHandednessScore: 0.82,
+  minPalmSize: 0.16,
+  edgeMargin: 0.08,
+  minHandednessScore: 0.88,
   // Umbrales angulares (compatibilidad con motor puro)
   tiltEnterDeg: 25,
   tiltExitDeg: 17,

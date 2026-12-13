@@ -80,11 +80,11 @@ export const KNOWN_WS_EVENTS = Object.freeze([
  * Nota: `origen` en EjecutarMovimientoRequest tiene max_length = 30 en app/models/schemas.py.
  */
 export const SENSOR_DEFAULTS = Object.freeze({
-  // Orientación CALMADA y cero sensible (matriz 3D sin bloqueo de cardán)
-  TRACK_DEADZONE_DEG: 38,       // Orugas (beta / gamma) zona muerta amplia 38°
-  TRACK_EXIT_DEG: 25,           // Histéresis amplia de 13° (cero parpadeos al borde)
-  CABIN_DEADZONE_DEG: 45,       // Cabina (alpha) zona muerta amplia 45°
-  CABIN_EXIT_DEG: 30,           // Histéresis amplia de 15°
+  // Orientación CERO sensible (matriz 3D sin bloqueo de cardán)
+  TRACK_DEADZONE_DEG: 42,       // Orugas (beta / gamma) zona muerta amplia 42°
+  TRACK_EXIT_DEG: 28,           // Histéresis amplia de 14° (cero parpadeos)
+  CABIN_DEADZONE_DEG: 50,       // Cabina (alpha) zona muerta amplia 50°
+  CABIN_EXIT_DEG: 34,           // Histéresis amplia de 16°
   ORIENTATION_EMA_ALPHA: 0.12,  // Filtro EMA muy suave contra temblor de mano
   ORIENTATION_MAX_STEP_DEG: 18, // Rechazo de saltos/picos magnéticos de 1 cuadro
   ORIENTATION_DISPLAY_FLOOR_DEG: 1.5, // Piso de silencio visual para mantener 0° en reposo
@@ -93,14 +93,14 @@ export const SENSOR_DEFAULTS = Object.freeze({
   INVERT_GAMMA: false,
   INVERT_ALPHA: false,
 
-  // Sacudida vertical FUERTE e intencional (inmune a inclinaciones o movimientos suaves)
-  SHAKE_THRESHOLD_MS2: 10.5,    // Requiere sacudida vertical fuerte (nunca se dispara solo)
-  SHAKE_BRAKE_RATIO: 0.45,      // Frenado opuesto claro (~4.7 m/s²)
-  SHAKE_VERTICAL_DOMINANCE: 1.35, // |worldZ| debe dominar claramente sobre horizontal
+  // Sacudida vertical MUY FUERTE e intencional (inmune a inclinaciones o movimientos normales)
+  SHAKE_THRESHOLD_MS2: 12.5,    // Requiere sacudida vertical fuerte (nunca se dispara solo)
+  SHAKE_BRAKE_RATIO: 0.45,      // Frenado opuesto claro (~5.6 m/s²)
+  SHAKE_VERTICAL_DOMINANCE: 1.4,  // |worldZ| debe dominar claramente sobre horizontal
   SHAKE_MAX_ROT_RATE_DPS: 260,  // Rechaza giros bruscos de muñeca que no son sacudida vertical
   SHAKE_WINDOW_MIN_MS: 65,      // Ventana natural de frenado 65–380 ms
   SHAKE_WINDOW_MAX_MS: 380,
-  SHAKE_LOCKOUT_MS: 2500,       // Bloqueo amplio 2500 ms (cero disparos repetidos)
+  SHAKE_LOCKOUT_MS: 3000,       // Bloqueo amplio 3000 ms (cero disparos repetidos)
   SHAKE_PULSE_MS: 700,          // Pulso claro 700 ms antes de DETENER
   GRAVITY_LPF_ALPHA: 0.88,      // Respaldo LPF solo si no hay orientación válida
 });
@@ -108,9 +108,9 @@ export const SENSOR_DEFAULTS = Object.freeze({
 export const SAFETY_DEFAULTS = Object.freeze({
   ORIGIN_TAG: "SENSORES-5.2",
   ORIGIN_STOP_TAG: "PRIORIDAD-DETENER",
-  STABLE_CONFIRM_MS: 950,       // Sostener inclinación clara 950 ms para confirmar (cero disparos accidentales)
+  STABLE_CONFIRM_MS: 1150,      // Sostener inclinación clara 1.15 s para confirmar (cero disparos accidentales)
   NEUTRAL_STOP_DEBOUNCE_MS: 450,// Estabilidad en neutral 450 ms antes de enviar DETENER
-  MIN_DISPATCH_GAP_MS: 1500,    // Ritmo calmado (máx. 1 comando cada 1.5 s; STOP botón = 0 ms)
+  MIN_DISPATCH_GAP_MS: 1800,    // Ritmo calmado (máx. 1 comando cada 1.8 s; STOP botón = 0 ms)
   SENSOR_STALE_MS: 1100,        // Ausencia de lecturas > 1100 ms => STOP
   FETCH_TIMEOUT_MS: 8000,
   HEALTH_POLL_INTERVAL_MS: 12000,
