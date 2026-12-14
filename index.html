@@ -522,24 +522,34 @@
         border-radius: 10px !important;
       }
       .card-functions {
-        flex: 1 1 auto !important;
+        flex: 0 0 auto !important;
         min-height: 0 !important;
         display: flex !important;
         flex-direction: column !important;
       }
+      .card-direction .card-body-clean {
+        flex-wrap: wrap !important;
+        justify-content: center !important;
+        gap: 8px !important;
+      }
+      .card-direction .telemetry-stop-column {
+        flex: 1 1 100% !important;
+        width: 100% !important;
+      }
       .functions-grid-4x2 {
-        gap: 4px !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
       }
       .btn-cmd-tile {
-        min-height: 38px !important;
-        padding: 3px 3px !important;
-        border-radius: 9px !important;
+        min-height: 46px !important;
+        padding: 5px 6px !important;
+        border-radius: 10px !important;
       }
       .luz-split-tile {
-        min-height: 38px !important;
-        padding: 3px 3px !important;
-        border-radius: 9px !important;
-        gap: 2px !important;
+        min-height: 46px !important;
+        padding: 5px 6px !important;
+        border-radius: 10px !important;
+        gap: 3px !important;
       }
       .luz-split-actions {
         gap: 2px !important;
@@ -3429,6 +3439,6 @@
   </script>
 
   <!-- Scripts Modulares ES6 -->
-  <script type="module" src="./js/app.js?v=15.5"></script>
+  <script type="module" src="./js/app.js?v=15.6"></script>
 </body>
 </html>

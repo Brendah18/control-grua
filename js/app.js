@@ -1584,9 +1584,24 @@ class PlatformApp {
     destelloVisualControl(name, 900);
   }
 
-  resolveHardwareCommand(_normalizedKey, defaultCmdInfo) {
-    // Enviar cada comando con su código real (MOVER_IZQUIERDA = 5 -> canal 11 carrito completo,
-    // MOVER_DERECHA = 6 -> canal 10 carrito completo, GIRAR_IZQ/DER = 3/4 -> canales 4/1 garra)
+  resolveHardwareCommand(normalizedKey, defaultCmdInfo) {
+    // El sonido físico arranca invertido respecto al estado inicial del ESP8266;
+    // invertir el pulso de hardware 10 <-> 11 para que Activar prenda y Desactivar apague.
+    if (normalizedKey === "ACTIVAR_SONIDO") {
+      return (
+        this.commandCatalog.get("DESACTIVAR_SONIDO") ||
+        CONFIG.DEFAULT_COMMAND_MAP.DESACTIVAR_SONIDO ||
+        { id_comando: 11, codigo: 11, nombre: "DESACTIVAR_SONIDO" }
+      );
+    }
+    if (normalizedKey === "DESACTIVAR_SONIDO") {
+      return (
+        this.commandCatalog.get("ACTIVAR_SONIDO") ||
+        CONFIG.DEFAULT_COMMAND_MAP.ACTIVAR_SONIDO ||
+        { id_comando: 10, codigo: 10, nombre: "ACTIVAR_SONIDO" }
+      );
+    }
+    // Enviar el resto de comandos con su código real (MOVER_IZQUIERDA = 5, MOVER_DERECHA = 6, etc.)
     return defaultCmdInfo;
   }
 
