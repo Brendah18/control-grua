@@ -15,8 +15,8 @@ const RUNTIME_STORAGE_KEY = "cv_lab_runtime_endpoints_v1";
  * app/routers/auth.py y app/models/schemas.py del backend vehiculo_iot_api.
  */
 export const DEFAULT_RUNTIME = Object.freeze({
-  API_BASE_URL: "https://34.196.12.3:8000",
-  WS_BASE_URL: "wss://34.196.12.3:8000",
+  API_BASE_URL: "https://34-196-12-3.sslip.io",
+  WS_BASE_URL: "wss://34-196-12-3.sslip.io",
   VEHICLE_ID: 1,
 });
 

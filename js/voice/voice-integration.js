@@ -18,7 +18,7 @@ import {
   VOICE_LIMITS,
   loadVoiceServiceUrl,
   saveVoiceServiceUrl,
-} from "./config.js?v=1.5";
+} from "./config.js?v=1.6";
 import { AudioManager, extensionFromMime } from "./audio-manager.js";
 import {
   VOICE_WAKE_NAME,

@@ -16,8 +16,8 @@ const RUNTIME_STORAGE_KEY = "sensor_lab_5_2_runtime_v1";
  * Contratos reales auditados en vehiculo_iot_api (app/main.py, app/models/schemas.py, app/routers/auth.py).
  */
 export const DEFAULT_RUNTIME = Object.freeze({
-  API_BASE_URL: "https://34.196.12.3:8000",
-  WS_BASE_URL: "wss://34.196.12.3:8000",
+  API_BASE_URL: "https://34-196-12-3.sslip.io",
+  WS_BASE_URL: "wss://34-196-12-3.sslip.io",
   VEHICLE_ID: 1,
 });
 
