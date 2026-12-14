@@ -249,6 +249,10 @@ export class ExcavatorVoiceController {
   deactivateSafely(reason = "Desactivación segura") {
     this.stopSmartSpeaker(reason);
     this.stopBrowserSpeechCapture();
+    if (this.smartSpeakerActive) {
+      this.stopSmartSpeaker("Grabación manual");
+    }
+
     if (this.audioManager.isRecording) {
       this.audioManager.cancelRecording();
     }
@@ -576,10 +580,18 @@ export class ExcavatorVoiceController {
       utter.lang = "es-MX";
       utter.rate = 1.06;
       utter.pitch = 1.12;
-      this.smartSpeakerSpeakingUntil = Date.now() + Math.min(3200, Math.max(1200, text.length * 65));
+      this.smartSpeakerSpeakingUntil = Date.now() + Math.min(2800, Math.max(900, text.length * 60));
+      const resumeIfNeeded = () => {
+        this.smartSpeakerSpeakingUntil = 0;
+        if (this.smartSpeakerActive && !this.activeSpeechRec && this.isViewVisible && !document.hidden) {
+          window.setTimeout(() => this._launchSmartSpeakerListener(), 250);
+        }
+      };
+      utter.onend = resumeIfNeeded;
+      utter.onerror = resumeIfNeeded;
       window.speechSynthesis.speak(utter);
     } catch {
-      // ignorar si speechSynthesis no está disponible
+      this.smartSpeakerSpeakingUntil = 0;
     }
   }
 
@@ -597,6 +609,10 @@ export class ExcavatorVoiceController {
       this.log("Tu navegador no soporta escucha continua. Usa Chrome o Edge en HTTPS.", "warn");
       return;
     }
+    if (this.smartSpeakerActive) {
+      this.stopSmartSpeaker("Grabación manual");
+    }
+
     if (this.audioManager.isRecording) {
       this.audioManager.cancelRecording();
     }
@@ -650,9 +666,24 @@ export class ExcavatorVoiceController {
   }
 
   _launchSmartSpeakerListener() {
-    if (!this.smartSpeakerActive || !this.isViewVisible) return;
+    if (!this.smartSpeakerActive || !this.isViewVisible || document.hidden) return;
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRec) return;
+
+    if (this.activeSpeechRec) {
+      try {
+        this.activeSpeechRec.onend = null;
+        this.activeSpeechRec.onerror = null;
+        this.activeSpeechRec.abort();
+      } catch { /* noop */ }
+      this.activeSpeechRec = null;
+    }
+
+    const waitSpeakingMs = (this.smartSpeakerSpeakingUntil || 0) - Date.now();
+    if (waitSpeakingMs > 0) {
+      window.setTimeout(() => this._launchSmartSpeakerListener(), waitSpeakingMs + 160);
+      return;
+    }
 
     try {
       const rec = new SpeechRec();
@@ -660,6 +691,10 @@ export class ExcavatorVoiceController {
       rec.continuous = true;
       rec.interimResults = true;
       this.activeSpeechRec = rec;
+
+      rec.onstart = () => {
+        this.smartSpeakerStartRetries = 0;
+      };
 
       rec.onresult = (event) => {
         if (!this.smartSpeakerActive) return;
@@ -683,7 +718,14 @@ export class ExcavatorVoiceController {
           }
 
           this.smartSpeakerCooldownUntil = Date.now() + 900;
+          // En móvil, liberar escucha mientras Mini responde y ejecuta, luego onend/speakMiniReply reanuda
+          try {
+            rec.onend = null;
+            rec.stop();
+          } catch { /* noop */ }
+          this.activeSpeechRec = null;
           this._handleSmartSpeakerPhrase(text);
+          return;
         }
       };
 
@@ -694,14 +736,24 @@ export class ExcavatorVoiceController {
       };
 
       rec.onend = () => {
+        if (this.activeSpeechRec === rec) {
+          this.activeSpeechRec = null;
+        }
         if (this.smartSpeakerActive && this.isViewVisible && !document.hidden) {
-          window.setTimeout(() => this._launchSmartSpeakerListener(), 220);
+          const delayMs = Math.max(420, (this.smartSpeakerSpeakingUntil || 0) - Date.now() + 180);
+          window.setTimeout(() => this._launchSmartSpeakerListener(), delayMs);
         }
       };
 
       rec.start();
     } catch {
-      this.stopSmartSpeaker("No se pudo iniciar escucha continua");
+      this.activeSpeechRec = null;
+      this.smartSpeakerStartRetries = (this.smartSpeakerStartRetries || 0) + 1;
+      if (this.smartSpeakerStartRetries <= 3 && this.smartSpeakerActive && this.isViewVisible) {
+        window.setTimeout(() => this._launchSmartSpeakerListener(), 900);
+      } else {
+        this.stopSmartSpeaker("No se pudo iniciar escucha continua");
+      }
     }
   }
 
@@ -774,6 +826,10 @@ export class ExcavatorVoiceController {
 
   async handleRecordButton() {
     if (this.isInterpreting) return;
+
+    if (this.smartSpeakerActive) {
+      this.stopSmartSpeaker("Grabación manual");
+    }
 
     if (this.audioManager.isRecording) {
       this.stopBrowserSpeechCapture();
@@ -1003,6 +1059,10 @@ export class ExcavatorVoiceController {
   }
 
   async handlePriorityStop(reason) {
+    if (this.smartSpeakerActive) {
+      this.stopSmartSpeaker("Grabación manual");
+    }
+
     if (this.audioManager.isRecording) {
       this.audioManager.cancelRecording();
     }

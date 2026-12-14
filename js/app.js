@@ -13,7 +13,7 @@ import { VirtualJoystick } from "./joystick.js?v=7.1";
 import { monitoreoInstance } from "./monitoreo.js?v=7.4";
 import { ExcavatorCvController } from "./cv/cv-integration.js?v=11.4";
 import { ExcavatorSensorsController } from "./sensors/sensor-integration.js?v=11.5";
-import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=2.3";
+import { ExcavatorVoiceController } from "./voice/voice-integration.js?v=2.4";
 import { ExcavatorTwinController } from "./twin/twin-integration.js?v=2.4";
 
 class PlatformApp {
