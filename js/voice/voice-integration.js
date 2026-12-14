@@ -584,7 +584,7 @@ export class ExcavatorVoiceController {
       const resumeIfNeeded = () => {
         this.smartSpeakerSpeakingUntil = 0;
         if (this.smartSpeakerActive && !this.activeSpeechRec && this.isViewVisible && !document.hidden) {
-          window.setTimeout(() => this._launchSmartSpeakerListener(), 250);
+          window.setTimeout(() => this._launchSmartSpeakerListener(), 450);
         }
       };
       utter.onend = resumeIfNeeded;
@@ -635,11 +635,7 @@ export class ExcavatorVoiceController {
       this.el.lblRecState.textContent = `🔊 Bocina «${VOICE_WAKE_NAME}» (${modeLabel}) escuchando... Di «${VOICE_WAKE_NAME}, avanza»`;
     }
     this.log(`🔊 Bocina inteligente «${VOICE_WAKE_NAME}» ACTIVADA en ${modeLabel}. Di «${VOICE_WAKE_NAME}, ...».`, "success");
-    this.speakMiniReply(
-      st.mode === "REAL" && st.armed
-        ? `Hola, soy ${VOICE_WAKE_NAME}. Modo real activo, lista para tus órdenes.`
-        : `Hola, soy ${VOICE_WAKE_NAME}. Modo local de prueba, lista para tus órdenes.`
-    );
+    this.speakMiniReply("Lista.");
     this._launchSmartSpeakerListener();
   }
 
@@ -945,27 +941,6 @@ export class ExcavatorVoiceController {
         this.el.badgeLatency.textContent = `Latencia: ${proposal.roundtrip_ms || proposal.latencia_ms || 0} ms`;
       }
 
-      if (this.isWakeWordRequired() && proposal.valido && !hasWakeWord(proposal.transcripcion)) {
-        const rejected = {
-          ...proposal,
-          valido: false,
-          codigo: null,
-          duracion_ms: null,
-          id_comando: null,
-          motivo: `Falta decir el nombre de la IA («${VOICE_WAKE_NAME}, ...») antes de la orden.`,
-          strictJson: {
-            valido: false,
-            transcripcion: proposal.transcripcion,
-            codigo: null,
-            duracion_ms: null,
-          },
-        };
-        this.renderProposalArtifact(rejected);
-        this.controller.propose(rejected);
-        this.log(`[${VOICE_WAKE_NAME}] Orden ignorada: di primero «${VOICE_WAKE_NAME}, ...».`, "warn", proposal.roundtrip_ms);
-        return;
-      }
-
       this.renderProposalArtifact(proposal);
       if (proposal.valido) {
         const pending = this.controller.propose(proposal);
@@ -981,11 +956,17 @@ export class ExcavatorVoiceController {
       }
     } catch (err) {
       const isQuota = err?.status === 429;
-      const msg = isQuota
-        ? `Cuota gratuita agotada (HTTP 429): ${err.message}`
-        : err?.message || "Error consultando servicio de Voz IA";
+      const isAuth = err?.status === 401;
+      const msg = isAuth
+        ? "Sesión vencida: pulsa Salir y vuelve a iniciar sesión."
+        : isQuota
+          ? `Cuota gratuita agotada (HTTP 429): ${err.message}`
+          : err?.message || "Error consultando servicio de Voz IA";
       this.controller.handleAiError(msg);
       this.log(msg, "error", err?.latencyMs ?? null);
+      if (isAuth && this.el.lblRecState) {
+        this.el.lblRecState.textContent = msg;
+      }
     } finally {
       this.isInterpreting = false;
       if (this.el.btnRecord && this.audioManager.capabilities.supported) {
